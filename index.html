@@ -31,6 +31,8 @@ input[type=checkbox]{width:22px;height:22px;accent-color:#ffd23f;margin:0}
 button.b{border:1px solid #6d818f;background:none;color:#fff;border-radius:9px;min-height:44px;padding:6px 14px;font:inherit;flex:1}
 button.p{background:#ffd23f;border-color:#ffd23f;color:#14212b;font-weight:600}
 :focus-visible{outline:3px solid #7cc4ff;outline-offset:2px}
+.k{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font-size:19px}
+button.b:active{background:#ffffff33}
 p{margin:0 0 8px}
 small{font-size:13px;color:#b4c4cf;display:block}
 a{color:#9bd3ff}
@@ -53,8 +55,8 @@ h1{font-size:36px;line-height:1.05;margin:0 0 10px}
 <div class="row"><label for="op">Deckkraft</label><input type="range" id="op" min="10" max="100" value="65"><output id="opO"></output></div>
 </section>
 <section aria-label="Ausrichten">
-<div class="row"><span>Richtung</span><button class="b" data-y="-0.2" aria-label="Linie nach links">◀</button><button class="b" data-y="0.2" aria-label="Linie nach rechts">▶</button><button class="b" id="reset">Zurück</button></div>
-<div class="row"><span>Neigung</span><button class="b" data-p="0.1" aria-label="Linie nach oben">▲</button><button class="b" data-p="-0.1" aria-label="Linie nach unten">▼</button><button class="b p" id="done">Passt</button></div>
+<div class="row"><button class="b p" id="auto" aria-pressed="true"></button><button class="b" id="reset" style="flex:0 0 106px">Kompass</button></div>
+<div class="row"><button class="b k" data-y="-1" aria-label="Linie nach links">◀</button><button class="b k" data-y="1" aria-label="Linie nach rechts">▶</button><button class="b k" data-p="1" aria-label="Linie nach oben">▲</button><button class="b k" data-p="-1" aria-label="Linie nach unten">▼</button></div>
 <div class="row"><label for="fov">Bildwinkel</label><input type="range" id="fov" min="40" max="100" step="0.5"><output id="fovO"></output></div>
 </section>
 <section aria-label="Aufnahme">
@@ -81,7 +83,7 @@ h1{font-size:36px;line-height:1.05;margin:0 0 10px}
 {
 const $ = id => document.getElementById(id), D = Math.PI / 180, R0 = 6371000;
 const S = {mode: null, name: '', eye: null, gps: null, yaw: 0, pitch: 0, fov: 67, aligned: false, wch: null, wacc: null, raw: null, sens: null,
-  look: {h: 0, p: -2}, err: {h: 0, p: 0}, t: true, s: false, ridge: true, peaks: true, op: .65, align: false};
+  look: {h: 0, p: -2}, err: {h: 0, p: 0}, t: true, s: false, ridge: true, peaks: true, op: .65, align: false, auto: true, locked: false, note: '', rate: 0};
 try { const o = JSON.parse(localStorage.getItem('bergblick') || '{}'); if (o.fov >= 40 && o.fov <= 100) S.fov = o.fov; if (Math.abs(o.pitch) < 10) S.pitch = o.pitch; } catch {}
 const save = () => { try { localStorage.setItem('bergblick', JSON.stringify({fov: S.fov, pitch: S.pitch})); } catch {} };
 const info = t => { if ($('info').textContent !== t) $('info').textContent = t; };
@@ -186,7 +188,7 @@ async function build(lat, lon, alt) {
     const X0 = mx(lon), Y0 = my(lat), at = (X, Y, r) => { const f = far(X, Y); if (r > 8000) return f; const n = near(X, Y); if (!(n > -1e4)) return f; const w = Math.max(0, (r - 7000) / 1000); return f > -1e4 ? n * (1 - w) + f * w : n; };
     const g = at(X0, Y0, 0);
     if (!(g > -1e4)) throw new Error('Höhendaten konnten nicht geladen werden. Netz prüfen.');
-    const eye = Math.max(g + 2, alt != null ? alt + 1.5 : -1e4), pos = new Float32Array(AZ * NR * 5), sky = new Float32Array(AZ * NR), sl = Math.sin(lat * D), cl = Math.cos(lat * D);
+    const eye = Math.max(g + 2, alt != null ? alt + 1.5 : -1e4), pos = new Float32Array(AZ * NR * 5), sky = new Float32Array(AZ * NR), hor = new Float32Array(AZ), hd = new Float32Array(AZ), sl = Math.sin(lat * D), cl = Math.cos(lat * D);
     for (let a = 0; a < AZ; a++) {
       const A = a / AZ * 2 * Math.PI, sa = Math.sin(A), ca = Math.cos(A); let top = -9;
       for (let i = 0; i < NR; i++) {
@@ -194,11 +196,12 @@ async function build(lat, lon, alt) {
         const X = mx(lo), Y = my(la / D); let h = at(X, Y, r); if (!(h > -1e4)) h = 0;
         const z = h - eye - dropOf(r), k = (a * NR + i) * 5;
         pos[k] = sa * r; pos[k + 1] = ca * r; pos[k + 2] = z; pos[k + 3] = (X - X0) * 4096; pos[k + 4] = (Y - Y0) * 4096;
-        top = Math.max(top, z / r); sky[a * NR + i] = top;
+        if (z / r > top) { top = z / r; hd[a] = r; } sky[a * NR + i] = top;
       }
+      hor[a] = top;
     }
-    mesh = {lat, lon, eye, ground: g, X0, Y0, pos, sky, decl: declination(lat, lon), missing: lost - l0};
-    upload(); layers(); names();
+    mesh = {lat, lon, eye, ground: g, X0, Y0, pos, sky, hor, hd, decl: declination(lat, lon), missing: lost - l0};
+    mesh.tops = findTops(mesh); upload(); layers(); names(); restart();
   } catch (e) { S.fault = e.message || String(e); } finally { building = false; }
 }
 const mosaic = {t: null, s: null};
@@ -255,11 +258,13 @@ if(shade==1){vec3 n=normalize(cross(dFdx(w),dFdy(w)));if(n.z<0.)n=-n;float l=max
 else{vec4 a=s(tt,at),b=s(ts,as);c=(b+a*(1.-b.a))*o*smoothstep(80.,400.,d)*(1.-smoothstep(17000.,20000.,d));}
 float v=clamp(log2(d)/17.,0.,1.)*255.;e=vec4(floor(v)/255.,fract(v),0,1);}`);
   P2 = prog('b', `void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}`,
-  `uniform sampler2D c,e;uniform int ridge;uniform float px;out vec4 o;
+  `uniform sampler2D c,e;uniform int ridge,np;uniform float px,base;uniform vec2 pk[12];out vec4 o;
 float d(ivec2 p){vec4 v=texelFetch(e,clamp(p,ivec2(0),textureSize(e,0)-1),0);return v.a<.5?1e6:exp2((v.r*255.+v.g)/255.*17.);}
-void main(){ivec2 p=ivec2(gl_FragCoord.xy);o=texelFetch(c,p,0);if(ridge==0)return;float a=d(p),m=0.,h=0.;int w=int(ceil(px*.7)),W=w+int(ceil(px*.7));
-for(int i=-W;i<=W;i++)for(int j=-W;j<=W;j++){float n=d(p+ivec2(i,j));float g=n>a*1.14+120.?1.:(a>n*1.14+120.?1.:0.);if(g>0.){int r=i*i+j*j;if(r<=w*w)m=1.;if(r<=W*W)h=1.;}}
-if(m>0.)o=vec4(1);else if(h>0.)o=vec4(vec3(.03,.07,.1)*.6,.6)+o*.4;}`);
+void main(){ivec2 p=ivec2(gl_FragCoord.xy);o=texelFetch(c,p,0);if(ridge==0)return;
+float k=base;for(int i=0;i<np;i++){vec2 q=(gl_FragCoord.xy-pk[i])/px;k=max(k,.9*exp(-dot(q,q)/1500.));}
+float a=d(p),m=0.;int w=px>1.5?1:0;
+for(int i=-w;i<=w;i++)for(int j=-w;j<=w;j++){if(i==0&&j==0&&w>0)continue;float n=d(p+ivec2(i,j));if(n>a*1.14+120.)m+=1.;}
+if(w==0&&d(p+ivec2(0,1))>a*1.14+120.)m=3.;m=min(1.,m/3.)*k;o=vec4(m)+o*(1.-m);}`);
   vao = gl.createVertexArray(); vbo = gl.createBuffer(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
   gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 20, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 20, 12);
   const ix = new Uint32Array(AZ * (NR - 1) * 6); let n = 0;
@@ -291,20 +296,32 @@ function terrain(b, F, shade) {
   gl.bindVertexArray(vao); gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, 0); gl.bindVertexArray(null);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.disable(gl.DEPTH_TEST); if (!shade) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); }
   gl.useProgram(P2); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tc); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, td);
-  gl.uniform1i(U.b.c, 0); gl.uniform1i(U.b.e, 1); gl.uniform1i(U.b.ridge, !shade && (S.ridge || S.align) ? 1 : 0); gl.uniform1f(U.b.px, dpr); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.uniform1i(U.b.c, 0); gl.uniform1i(U.b.e, 1); gl.uniform1i(U.b.ridge, !shade && (S.ridge || S.align) ? 1 : 0); gl.uniform1f(U.b.px, dpr); gl.uniform1f(U.b.base, S.align ? .55 : .2);
+  if (!shade) { const v = summits(b, F).slice(0, 12), a = new Float32Array(24); v.forEach((q, i) => { a[i * 2] = q.x * dpr; a[i * 2 + 1] = cg.height - q.y * dpr; }); gl.uniform1i(U.b.np, v.length); gl.uniform2fv(U.b['pk[0]'], a); }
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+/* Sichtbare Gipfel im Bild, die wichtigsten zuerst. Ohne Namen: höchste Punkte der Horizontlinie. */
+function summits(b, F) {
+  if (!mesh) return []; const l = [], src = peaks.some(p => p.ok) ? peaks : mesh.tops;
+  for (const p of src) if (p.ok) { const z = dot(b.f, p.v); if (z < .1) continue; const x = W / 2 + dot(b.r, p.v) / z * F, y = H / 2 - dot(b.u, p.v) / z * F; if (x > 0 && x < W && y > 40 && y < H - 150) l.push({p, x, y}); }
+  l.sort((a, c) => c.p.el - a.p.el || a.p.d - c.p.d); const o = []; for (const q of l) if (o.every(r => Math.abs(r.x - q.x) > 34 || Math.abs(r.y - q.y) > 34)) o.push(q); return o;
+}
+function findTops(m) {
+  const o = [], w = 16; for (let a = 0; a < AZ; a++) { const e = m.hor[a]; if (m.hd[a] < 1000) continue; let top = true, lo = 9; for (let j = -w; j <= w && top; j++) { const v = m.hor[(a + j + AZ) % AZ]; if (v > e || v === e && j < 0) top = false; lo = Math.min(lo, v); }
+    if (top && e - lo > .006) { const A = a / AZ * 2 * Math.PI, d = m.hd[a]; o.push({ok: true, name: '', d, el: e, v: [Math.sin(A), Math.cos(A), e], h: Math.round(e * d + m.eye + dropOf(d))}); } } return o;
 }
 function labels(b, F) {
   lx.setTransform(dpr, 0, 0, dpr, 0, 0); lx.clearRect(0, 0, W, H);
-  if (!b || !mesh || !(S.peaks || S.align)) return;
-  const used = [], l = []; lx.font = '600 13px system-ui,sans-serif'; lx.textBaseline = 'middle';
-  for (const p of peaks) if (p.ok) { const z = dot(b.f, p.v); if (z < .1) continue; const x = W / 2 + dot(b.r, p.v) / z * F, y = H / 2 - dot(b.u, p.v) / z * F; if (x > 0 && x < W && y > 40 && y < H - 150) l.push({p, x, y}); }
-  l.sort((a, c) => c.p.el - a.p.el || a.p.d - c.p.d);
-  for (const {p, x, y} of l) {
-    const t = `${p.name} ${p.h} m`, w = lx.measureText(t).width + 12, X = Math.max(4, Math.min(W - w - 4, x - w / 2)); let Y = y - 44;
-    for (let n = 0; n < 3 && used.some(q => X < q[0] + q[2] + 4 && q[0] < X + w + 4 && Math.abs(q[1] - Y) < 26); n++) Y -= 27;
-    if (Y < 90 || used.some(q => X < q[0] + q[2] + 4 && q[0] < X + w + 4 && Math.abs(q[1] - Y) < 26)) continue;
-    used.push([X, Y, w]); lx.strokeStyle = '#fff'; lx.lineWidth = 1.5; lx.beginPath(); lx.moveTo(x, Y + 11); lx.lineTo(x, y); lx.stroke();
-    lx.fillStyle = '#0e1a23e0'; lx.fillRect(X, Y - 11, w, 22); lx.fillStyle = '#fff'; lx.fillText(t, X + 6, Y); if (used.length >= 8) break;
+  if (!b || !mesh || !S.peaks) return;
+  const used = []; lx.font = '600 14px system-ui,sans-serif'; lx.textBaseline = 'middle'; lx.lineJoin = 'round';
+  for (const {p, x, y} of summits(b, F)) {
+    const main = used.length < 3; lx.fillStyle = '#ffd23f'; lx.strokeStyle = '#0e1a23'; lx.lineWidth = 3; const r = main ? 7 : 5;
+    lx.beginPath(); lx.moveTo(x, y - r * 1.7 - 2); lx.lineTo(x + r, y - 2); lx.lineTo(x - r, y - 2); lx.closePath(); lx.stroke(); lx.fill();
+    const t = `${p.name} ${p.h} m`.trim(), w = lx.measureText(t).width, X = Math.max(8, Math.min(W - w - 8, x - w / 2)); let Y = y - 28;
+    const clash = () => used.some(q => X < q[0] + q[2] + 8 && q[0] < X + w + 8 && Math.abs(q[1] - Y) < 22); for (let n = 0; n < 2 && clash(); n++) Y -= 23;
+    if (Y < 96 || clash() || used.length >= 6) continue;
+    used.push([X, Y, w]); if (y - Y > 40) { lx.strokeStyle = '#ffffffa0'; lx.lineWidth = 1; lx.beginPath(); lx.moveTo(x, Y + 10); lx.lineTo(x, y - 14); lx.stroke(); }
+    lx.strokeStyle = '#0e1a23d0'; lx.lineWidth = 4; lx.strokeText(t, X, Y); lx.fillStyle = '#fff'; lx.fillText(t, X, Y);
   }
 }
 function draw() {
@@ -314,12 +331,13 @@ function draw() {
 }
 function status() {
   const b = overlay(); if (!b) { info('Warte auf Sensordaten …'); return; }
-  $('head').textContent = `${deg(headOf(b))}°, Neigung ${Math.round(pitchOf(b))}°`;
+  $('head').textContent = S.align ? `${headOf(b).toFixed(1).replace('.', ',')}°, Neigung ${pitchOf(b).toFixed(1).replace('.', ',')}°` : `${deg(headOf(b))}°, Neigung ${Math.round(pitchOf(b))}°`;
   let t = '';
   if (S.fault) t = S.fault; else if (!mesh) t = S.mode === 'live' && !S.gps ? 'Suche Standort …' : `Lade Gelände … ${got}/${want}`;
   else if (got + lost < want) t = `Lade Karte … ${got}/${want}`;
-  else if (S.align) t = S.mode === 'demo' && Math.abs(wrap(S.yaw - S.err.h)) < .5 && Math.abs(S.pitch - S.err.p) < .5 ? 'Sitzt perfekt.' : 'Weiße Linie mit dem Finger auf den echten Grat schieben. Zwei Finger ändern den Bildwinkel.';
-  else if (!S.aligned) t = S.mode === 'demo' ? 'Übung: Wische unten zu „Ausrichten“.' : 'Noch nicht ausgerichtet' + (S.wacc > 15 ? `, Kompass nur ±${Math.round(S.wacc)}° genau.` : '.');
+  else if (S.auto) t = S.locked ? (S.align ? 'Automatisch ausgerichtet. Verschieben schaltet die Automatik aus.' : '') : S.note;
+  else if (S.align) t = 'Linie mit dem Finger oder den Pfeilen auf den echten Grat schieben. Zwei Finger ändern den Bildwinkel.';
+  else if (!S.aligned) t = 'Noch nicht ausgerichtet.';
   info(t);
   $('stat').textContent = mesh ? `${S.name || 'Standort'}: Gelände ${Math.round(mesh.ground)} m, Auge ${Math.round(mesh.eye)} m. Missweisung ${mesh.decl.toFixed(1)}°. ${peakNote}.${lost ? ' ' + lost + ' Kacheln fehlen.' : ''}` : '';
 }
@@ -333,6 +351,7 @@ function onOri(e) {
   const a = e.type === 'deviceorientationabsolute' || e.absolute === true; if (a) abs = true; else if (abs) return;
   const scr = screen.orientation ? screen.orientation.angle : (window.orientation || 0), n = fromSensor(e.alpha, e.beta, e.gamma, scr);
   S.sens = {a: e.alpha, b: e.beta, g: e.gamma, scr, abs: a};
+  const now = performance.now(); if (S.raw && S.at) { const w = Math.acos(Math.min(1, dot(S.last.f, n.f))) / D / Math.max(.008, (now - S.at) / 1000); S.rate += (w - S.rate) * .15; } S.at = now; S.last = n;
   if (S.raw && dot(S.raw.f, n.f) > .9) { const f = unit(mix(S.raw.f, n.f, .4, .6)), u0 = mix(S.raw.u, n.u, .4, .6), u = unit(mix(u0, f, 1, -dot(u0, f))); S.raw = {f, u, r: [f[1] * u[2] - f[2] * u[1], f[2] * u[0] - f[0] * u[2], f[0] * u[1] - f[1] * u[0]]}; } else S.raw = n;
   let north = null;
   if (typeof e.webkitCompassHeading === 'number' && e.webkitCompassHeading >= 0) { S.wch = e.webkitCompassHeading; S.wacc = e.webkitCompassAccuracy; if (Math.abs(pitchOf(n)) < 50) north = S.wch - headOf(n); }
@@ -362,7 +381,7 @@ $('live').onclick = async () => {
 };
 document.querySelectorAll('[data-demo]').forEach(b => b.onclick = () => {
   const [la, lo, n] = b.dataset.demo.split(','); S.name = n; S.look.h = n === 'Interlaken' ? 165 : 300; S.raw = fromLook(S.look.h, S.look.p);
-  S.err = {h: (Math.random() < .5 ? -1 : 1) * (7 + Math.random() * 6), p: Math.random() * 2 - 1}; S.pitch = 0; begin('demo'); build(+la, +lo, null);
+  S.err = {h: (Math.random() < .5 ? -1 : 1) * (7 + Math.random() * 6), p: Math.random() * 2 - 1}; S.pitch = 0; S.yaw = 0; begin('demo'); build(+la, +lo, null);
 });
 
 /* ---------- Bedienung ---------- */
@@ -375,25 +394,118 @@ const nudge = (y, p) => { S.yaw = wrap(S.yaw + y); S.pitch = Math.max(-15, Math.
 for (const [id, k] of [['cT', 't'], ['cS', 's'], ['cR', 'ridge'], ['cP', 'peaks']]) $(id).onchange = e => { S[k] = e.target.checked; layers(); };
 $('op').oninput = e => { S.op = e.target.value / 100; $('opO').textContent = e.target.value + ' %'; }; $('opO').textContent = '65 %';
 $('fov').oninput = e => { S.fov = +e.target.value; fovUI(); if (S.mode === 'live') save(); }; fovUI();
-/* Pfeile bewegen die Linie, die Blickrichtung ändert sich also gegenläufig */
-document.querySelectorAll('[data-y]').forEach(b => b.onclick = () => nudge(-b.dataset.y, 0)); document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => nudge(0, -b.dataset.p));
-$('reset').onclick = () => { S.aligned = false; S.seeded = false; S.pitch = 0; if (S.mode === 'demo') S.yaw = 0; else save(); };
-$('done').onclick = () => { S.aligned = true; go(0); };
+/* Pfeile: Tippen 0,3°, Halten läuft und wird schneller. Die Linie bewegt sich gegenläufig zur Blickrichtung. */
+document.querySelectorAll('.k').forEach(b => {
+  const y = -(b.dataset.y || 0), p = -(b.dataset.p || 0); let t = 0, n = 0;
+  const step = d => { manual(); nudge(y * d, p * d); }, stop = () => { clearInterval(t); t = 0; };
+  b.addEventListener('pointerdown', e => { e.preventDefault(); stop(); step(.3); const t0 = n = performance.now(); t = setInterval(() => { const c = performance.now(), dt = (c - n) / 1000; n = c; if (c - t0 > 350) step(Math.min(.2, dt) * Math.min(30, 3 + (c - t0) / 100)); }, 40); });
+  for (const k of ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture']) b.addEventListener(k, stop);
+  b.addEventListener('contextmenu', e => e.preventDefault()); b.onclick = e => { if (e.detail === 0) step(.3); };
+});
+const autoUI = () => { $('auto').textContent = S.auto ? (S.locked ? 'Automatik an' : 'Automatik sucht …') : 'Automatisch ausrichten'; $('auto').setAttribute('aria-pressed', S.auto); $('auto').classList.toggle('p', !S.auto || !S.locked); };
+function manual() { S.auto = false; autoUI(); }
+function restart() { frames.length = 0; streak = 0; last3 = null; S.locked = false; S.note = 'Suche Bergkontur … Handy auf den Horizont richten.'; autoUI(); }
+$('auto').onclick = () => { S.auto = true; restart(); };
+$('reset').onclick = () => { manual(); S.aligned = false; S.seeded = false; S.pitch = 0; if (S.mode === 'demo') S.yaw = 0; else save(); };
 const pts = new Map(), view = $('view'); let pinch = 0;
 view.addEventListener('pointerdown', e => { pts.set(e.pointerId, [e.clientX, e.clientY]); try { view.setPointerCapture(e.pointerId); } catch {} pinch = 0; });
 view.addEventListener('pointermove', e => {
   const o = pts.get(e.pointerId); if (!o || !S.mode) return; const dx = e.clientX - o[0], dy = e.clientY - o[1]; pts.set(e.pointerId, [e.clientX, e.clientY]);
   if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch && S.align) { S.fov = Math.max(40, Math.min(100, 2 * Math.atan(Math.tan(S.fov * D / 2) * pinch / d) / D)); fovUI(); if (S.mode === 'live') save(); } pinch = d; return; }
   const F = focal(), y = -Math.atan(dx / F) / D, p = Math.atan(dy / F) / D;
-  if (S.align) nudge(y, p); else if (S.mode === 'demo') { S.look.h += y; S.look.p = Math.max(-40, Math.min(40, S.look.p + p)); S.raw = fromLook(S.look.h, S.look.p); }
+  if (S.align) { manual(); nudge(y, p); } else if (S.mode === 'demo') { S.look.h += y; S.look.p = Math.max(-40, Math.min(40, S.look.p + p)); S.raw = fromLook(S.look.h, S.look.p); }
 });
 for (const t of ['pointerup', 'pointercancel']) view.addEventListener(t, e => { pts.delete(e.pointerId); pinch = 0; });
+
+/* ---------- Automatisch ausrichten: Horizont im Bild gegen Horizont aus Höhendaten ---------- */
+const frames = [], L = 480, ac = document.createElement('canvas'), ax = ac.getContext('2d', {willReadFrequently: true});
+function grab() {
+  const b = S.raw, v = $('video'); let src = v, vw = v.videoWidth, vh = v.videoHeight;
+  if (S.mode === 'demo') { terrain(turn(b, S.err.h, S.err.p), focal(), true); src = cg; vw = cg.width; vh = cg.height; }
+  if (!vw) return null;
+  /* k: Bildpixel je Brennweiten-Einheit (halbe lange Videoseite) */
+  const q = L / Math.max(vw, vh), w = Math.round(vw * q), h = Math.round(vh * q); ac.width = w; ac.height = h; ax.drawImage(src, 0, 0, w, h);
+  const k = S.mode === 'demo' ? focal() * Math.tan(S.fov * D / 2) * dpr * q : L / 2, d = ax.getImageData(0, 0, w, h).data, N = 4;
+  if (S.mode === 'demo') draw();
+  /* Farbsprung zwischen den 4 Pixeln über und unter jedem Punkt, waagrecht geglättet */
+  const G = new Float32Array(w * h), I = [0, 1, 2].map(() => new Float32Array((h + 1) * w));
+  for (let c = 0; c < 3; c++) { const s = I[c]; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const a = x ? x - 1 : 0, e = x < w - 1 ? x + 1 : x; s[(y + 1) * w + x] = s[y * w + x] + (d[(y * w + a) * 4 + c] + d[(y * w + x) * 4 + c] + d[(y * w + e) * 4 + c]) / 3; } }
+  const hist = new Uint32Array(766); let cnt = 0;
+  for (let y = N; y < h - N; y++) for (let x = 0; x < w; x++) { let t = 0, sg = 0; for (let c = 0; c < 3; c++) { const s = I[c], m = s[y * w + x], g = (m * 2 - s[(y - N) * w + x] - s[(y + N) * w + x]) / N; t += Math.abs(g); sg += g; } G[y * w + x] = sg >= 0 ? t : t * .7; hist[Math.min(765, t | 0)]++; cnt++; }
+  let ref = 765, acc = 0; while (ref > 0 && (acc += hist[ref]) < cnt * .03) ref--; ref = Math.max(18, ref * .7);
+  /* Über dem Horizont ist Himmel: jede Struktur darüber macht einen Punkt unwahrscheinlicher */
+  const E = new Float32Array(w * h), C = new Float32Array(w * h);
+  for (let x = 0; x < w; x++) { let T = 0; for (let y = N; y < h - N; y++) { if (y >= 2 * N) T += Math.max(0, G[(y - N) * w + x] / ref - .2); E[y * w + x] = Math.min(1, G[y * w + x] / ref) * (.4 + .6 * Math.exp(-T / 14)); } }
+  for (let x = 0; x < w; x++) for (let y = 0; y < h; y++) { let m = 0; for (let j = Math.max(0, y - 5); j <= Math.min(h - 1, y + 5); j++) { const v = E[j * w + x] * (1 - Math.abs(j - y) * .1); if (v > m) m = v; } C[y * w + x] = m; }
+  return {b, w, h, k, E, C, head: headOf(b)};
+}
+const horAt = a => { const x = ((a / (2 * Math.PI) * AZ) % AZ + AZ) % AZ, i = x | 0, j = (i + 1) % AZ; return mesh.hd[i] < 250 || mesh.hd[j] < 250 ? NaN : mesh.hor[i] + (mesh.hor[j] - mesh.hor[i]) * (x - i); };
+/* Projiziert den berechneten Horizont ins Bild; Ergebnis: x, y Paare */
+function curve(q, yaw, pitch, fov, step) {
+  const b = turn(q.b, yaw, pitch), F = q.k / Math.tan(fov * D / 2), half = Math.atan(q.w / 2 / F) * 1.3, mid = headOf(b) * D, o = [];
+  for (let a = -half; a <= half; a += step * D) { const A = mid + a, e = horAt(A); if (e !== e) continue; const v = [Math.sin(A), Math.cos(A), e], z = dot(b.f, v); if (z < .2) continue; const x = q.w / 2 + dot(b.r, v) / z * F; if (x >= 0 && x < q.w - 1) o.push(x, q.h / 2 - dot(b.u, v) / z * F); }
+  o.full = 2 * Math.atan(q.w / 2 / F) / D / step; o.F = F; return o;
+}
+function hit(q, o, dy, map) {
+  let s = 0, n = 0; for (let i = 0; i < o.length; i += 2) { const y = o[i + 1] + dy; if (y < 8 || y > q.h - 9) continue; n++; const x = o[i] | 0, j = y | 0, t = y - j, k = j * q.w + x; s += map[k] * (1 - t) + map[k + q.w] * t; }
+  return s / Math.max(n, o.full * .7);
+}
+const score = (fr, yaw, pitch, fov) => { let s = 0; for (const q of fr) s += hit(q, curve(q, yaw, pitch, fov, .25), 0, q.E); return s / fr.length - Math.abs(fov - 67) * .0015; };
+let pauseAt = 0; const breathe = async () => { if (performance.now() - pauseAt > 10) { await wait(0); pauseAt = performance.now(); } };
+function local(fr, p, ry, rp, rf) {
+  let best = {...p, s: score(fr, p.yaw, p.pitch, p.fov)};
+  for (let k = 1; k > .06; k *= .5) for (let more = true, n = 0; more && n < 12; n++) { more = false; const c = best;
+    for (const [y, q, f] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [1, 1, 0], [-1, 1, 0], [1, -1, 0], [-1, -1, 0], [0, 0, 1], [0, 0, -1]]) { if (f && !rf) continue; const a = c.yaw + y * k * ry, b = c.pitch + q * k * rp, g = Math.max(50, Math.min(82, c.fov + f * k * rf)), s = score(fr, a, b, g); if (s > best.s + 1e-5) { best = {yaw: a, pitch: b, fov: g, s}; more = true; } } }
+  return best;
+}
+async function search(fr) {
+  const good = S.wacc != null && S.wacc >= 0 && S.wacc <= 25 || S.sens && S.sens.abs, span = S.mode === 'demo' ? 40 : good ? 50 : 180, y0 = S.yaw, all = [];
+  const fovs = S.mode === 'demo' ? [S.fov] : [60, 67, 74];
+  for (const fov of fovs) for (let y = -span; y < span; y += .5) {
+    const cs = fr.map(q => curve(q, y0 + y, 0, fov, .5)); let b = {s: -1};
+    for (let p = -3; p <= 3; p += .5) { let s = 0; fr.forEach((q, i) => s += hit(q, cs[i], cs[i].F * Math.tan(p * D), q.C)); s /= fr.length; if (s > b.s) b = {s, yaw: y0 + y, pitch: p, fov}; }
+    all.push(b); await breathe();
+  }
+  all.sort((a, b) => b.s - a.s); const top = [];
+  for (const c of all) { if (top.every(t => Math.abs(wrap(t.yaw - c.yaw)) > 4)) top.push(c); if (top.length >= 8) break; }
+  const fine = []; for (const c of top) { fine.push(local(fr, c, 1, .5, S.mode === 'demo' ? 0 : 3)); await breathe(); }
+  fine.sort((a, b) => b.s - a.s); const a = fine[0], z = fine.find(t => Math.abs(wrap(t.yaw - a.yaw)) > 4) || {s: 0};
+  return {...a, second: z.s};
+}
+let thinking = false, lastFix = 0, streak = 0, last3 = null;
+async function auto() {
+  if (thinking || !S.auto || !mesh || !S.raw || document.visibilityState !== 'visible') return;
+  if (S.locked && performance.now() - lastFix < 1500) return;
+  const roll = Math.abs(Math.atan2(S.raw.r[2], S.raw.u[2])) / D, pi = pitchOf(S.raw);
+  if (roll > 25 || Math.abs(pi) > 28) { if (!S.locked) S.note = 'Handy gerade halten und auf den Horizont richten.'; return; }
+  if (S.mode === 'live' && S.rate > 8) { if (!S.locked) S.note = 'Langsamer schwenken und kurz stillhalten.'; return; }
+  thinking = true;
+  try {
+    const m = mesh, q = grab(); if (!q) return;
+    if (S.locked) {
+      /* nachführen: nur kleine, eindeutig bessere Korrekturen */
+      lastFix = performance.now(); const now = {yaw: S.yaw, pitch: S.pitch, fov: S.fov}, s0 = score([q], S.yaw, S.pitch, S.fov), n = local([q], now, .5, .3, 0);
+      if (S.auto && n.s > .45 && n.s > s0 + .04 && Math.abs(n.yaw - now.yaw) < 3 && Math.abs(n.pitch - now.pitch) < 2) { S.yaw = wrap(S.yaw + (n.yaw - now.yaw) * .5); S.pitch += (n.pitch - now.pitch) * .5; }
+      return;
+    }
+    const i = frames.findIndex(f => Math.abs(wrap(f.head - q.head)) < 9); if (i >= 0) frames[i] = q; else { frames.push(q); if (frames.length > 6) frames.shift(); }
+    const r = await search([...frames]); S.result = {...r, n: frames.length};
+    if (!S.auto || mesh !== m) return;
+    const n = frames.length, clear = r.s - r.second;
+    /* gleiche Lösung über mehrere neue Blickrichtungen zählt auch bei Wolken */
+    if (i < 0) { streak = last3 && Math.abs(wrap(last3.yaw - r.yaw)) < 2 && Math.abs(last3.pitch - r.pitch) < 1 ? streak + 1 : 1; last3 = r; }
+    if (r.s > (n > 1 ? .42 : .5) && clear > (n > 2 ? .09 : n > 1 ? .12 : .16) || r.s > .3 && n >= 4 && streak >= 3 && clear > .04) {
+      S.yaw = wrap(r.yaw); S.pitch = r.pitch; S.fov = r.fov; S.aligned = S.locked = true; lastFix = performance.now(); fovUI(); if (S.mode === 'live') save();
+    } else S.note = n < 3 ? 'Suche Bergkontur … langsam nach links und rechts schwenken.' : 'Noch nicht eindeutig. Weiter schwenken, am besten zu markanten Gipfeln vor freiem Himmel.';
+  } catch (e) { S.note = 'Automatik: ' + e.message; } finally { thinking = false; autoUI(); }
+}
+setInterval(auto, 350); autoUI();
 
 /* ---------- Aufnahme ---------- */
 function values() {
   const b = overlay(), r = (v, n = 1) => v == null ? null : +(+v).toFixed(n), g = S.gps;
-  return {v: 1, zeit: new Date().toISOString(), modus: S.mode, ausgerichtet: S.aligned, lat: r(mesh?.lat, 5), lon: r(mesh?.lon, 5), gpsGenau: r(g?.accuracy), gpsHoehe: r(g?.altitude), gelaende: r(mesh?.ground), auge: r(mesh?.eye), missweisung: r(mesh?.decl, 2),
-    alpha: r(S.sens?.a), beta: r(S.sens?.b), gamma: r(S.sens?.g), schirm: S.sens?.scr ?? null, absolut: S.sens?.abs ?? null, kompass: r(S.wch), kompassGenau: r(S.wacc), roh: S.raw && r(headOf(S.raw)), richtung: b && r(headOf(b), 2), neigung: b && r(pitchOf(b), 2), versatz: r(S.yaw, 2), versatzNeigung: r(S.pitch, 2), bildwinkel: r(S.fov), video: [$('video').videoWidth, $('video').videoHeight], ansicht: [W, H, dpr], fehlend: lost};
+  return {v: 2, zeit: new Date().toISOString(), modus: S.mode, ausgerichtet: S.aligned, lat: r(mesh?.lat, 5), lon: r(mesh?.lon, 5), gpsGenau: r(g?.accuracy), gpsHoehe: r(g?.altitude), gelaende: r(mesh?.ground), auge: r(mesh?.eye), missweisung: r(mesh?.decl, 2),
+    alpha: r(S.sens?.a), beta: r(S.sens?.b), gamma: r(S.sens?.g), schirm: S.sens?.scr ?? null, absolut: S.sens?.abs ?? null, kompass: r(S.wch), kompassGenau: r(S.wacc), roh: S.raw && r(headOf(S.raw)), richtung: b && r(headOf(b), 2), neigung: b && r(pitchOf(b), 2), versatz: r(S.yaw, 2), versatzNeigung: r(S.pitch, 2), bildwinkel: r(S.fov), automatik: S.auto ? (S.locked ? 'fest' : 'sucht') : 'aus', treffer: S.result ? [r(S.result.s, 2), r(S.result.second, 2), S.result.n] : null, video: [$('video').videoWidth, $('video').videoHeight], ansicht: [W, H, dpr], fehlend: lost};
 }
 $('shot').onclick = async () => {
   const msg = $('shotMsg'); if (!mesh || !S.raw) { msg.textContent = 'Erst warten, bis das Gelände geladen ist.'; return; }
@@ -410,7 +522,7 @@ $('shot').onclick = async () => {
 };
 if (!gl) { $('startMsg').textContent = 'Dieser Browser kann kein WebGL 2.'; document.querySelectorAll('#start button').forEach(b => b.disabled = true); }
 else { initGL(); cg.addEventListener('webglcontextlost', e => { e.preventDefault(); S.fault = 'Grafik wurde beendet. Bitte Seite neu laden.'; }); }
-window.bergblick = {S, declination, get mesh() { return mesh; }, get peaks() { return peaks; }, focal, overlay, draw, headOf, pitchOf};
+window.bergblick = {S, frames, restart, declination, get mesh() { return mesh; }, get peaks() { return peaks; }, focal, overlay, draw, headOf, pitchOf};
 }
 </script>
 </body>
