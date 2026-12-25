@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bergblick Technik-Check</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#101a22);--ink:light-dark(#13212c,#eef4f8);--soft:light-dark(#52616d,#a9bac6);--line:light-dark(#d5dde3,#2c3b47);--main:#0b5fa5;--ok:light-dark(#0b6b3a,#6fdc9f);--warn:light-dark(#8a5200,#ffc35c);--bad:light-dark(#b3261e,#ff9d94)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+nav{display:flex;border-bottom:1px solid var(--line);flex:none}
+nav button{flex:1;border:0;background:none;color:var(--soft);min-height:52px;font:inherit;border-bottom:3px solid transparent}
+nav button[aria-current=true]{color:var(--ink);font-weight:600;border-color:var(--main)}
+main{flex:1;min-height:0;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+section{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always;overflow-y:auto;padding:20px 16px 28px}
+section>*{max-width:560px;margin-inline:auto}
+h1{font-size:26px;line-height:1.15;margin-block:0 8px}
+p{margin-block:0 14px}
+.btn{display:block;width:100%;min-height:52px;border:0;border-radius:10px;background:var(--main);color:#fff;font:600 17px/1.2 system-ui,sans-serif;padding:10px 16px;margin-bottom:12px}
+.btn.alt{background:none;color:var(--ink);border:1px solid var(--soft)}
+:focus-visible{outline:3px solid var(--main);outline-offset:2px}
+ul{list-style:none;padding:0;margin-block:8px 0}
+li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:11px 0;border-top:1px solid var(--line)}
+li b{font-weight:600}
+li small{grid-column:1/-1;font-size:14px;color:var(--soft);overflow-wrap:anywhere}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}.st{font-weight:600}
+#cam{position:relative;background:#0c141a;border-radius:10px;overflow:hidden;height:min(56dvh,520px);margin-bottom:12px}
+video{width:100%;height:100%;object-fit:cover;display:block}
+#cross{position:absolute;inset:0;pointer-events:none}
+#cross::before,#cross::after{content:"";position:absolute;background:#fff;outline:1px solid #0008}
+#cross::before{left:50%;top:calc(50% - 22px);width:2px;height:44px}
+#cross::after{top:50%;left:calc(50% - 22px);height:2px;width:44px}
+#live{position:absolute;left:0;right:0;bottom:0;background:#0c141acc;color:#fff;padding:8px 12px;font-weight:600;font-variant-numeric:tabular-nums}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-block:16px 0}
+figure{margin:0;font-size:13px;color:var(--soft)}
+.tiles div{aspect-ratio:1;background:#75818a;border-radius:6px;overflow:hidden}
+.tiles img{width:100%;height:100%;display:block}
+textarea{width:100%;height:42dvh;font:13px/1.45 ui-monospace,monospace;background:none;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:12px;display:block}
+</style>
+</head>
+<body>
+<nav aria-label="Seiten"><button data-p="0">Check</button><button data-p="1">Kamera</button><button data-p="2">Ergebnis</button></nav>
+<main id="pages">
+<section aria-label="Check">
+<h1>Kann dein Handy das?</h1>
+<p>Am besten im Freien testen. Erlaube Kamera, Standort und Bewegungssensor, wenn der Browser fragt.</p>
+<button class="btn" id="start">Check starten</button>
+<div id="msg" aria-live="polite"></div>
+<ul id="list"></ul>
+<div class="tiles" id="tiles"></div>
+</section>
+<section aria-label="Kamera">
+<h1>Richtung testen</h1>
+<p>Ziele mit dem Kreuz auf einen Punkt, den du auf der Karte wiederfindest, und merke dir den Messwert.</p>
+<div id="cam"><video id="video" playsinline muted autoplay></video><div id="cross"></div><div id="live">Zuerst den Check starten</div></div>
+<button class="btn" id="mark">Messwert merken</button>
+<p id="marks" aria-live="polite">Noch kein Messwert gespeichert.</p>
+</section>
+<section aria-label="Ergebnis">
+<h1>Ergebnis schicken</h1>
+<p>Kopiere den Text und füge ihn im Chat ein. Dein Standort steht nur auf etwa 10 km gerundet darin.</p>
+<button class="btn" id="copy">Ergebnis kopieren</button>
+<p id="copied" aria-live="polite"></p>
+<textarea id="report" readonly aria-label="Ergebnistext"></textarea>
+<button class="btn alt" id="stop">Kamera ausschalten</button>
+</section>
+</main>
+<script>
+{
+const $ = id => document.getElementById(id);
+const tests = [
+  ['https', 'Sichere Verbindung'], ['webgl', '3D-Grafik'], ['motion', 'Kompass und Neigung'],
+  ['camera', 'Kamera'], ['gps', 'Standort'], ['dem', 'Höhendaten'],
+  ['kk7t', 'kk7 Thermik'], ['kk7s', 'kk7 Skyways']
+];
+const words = {open: 'offen', run: 'läuft …', ok: 'OK', warn: 'teilweise', bad: 'geht nicht'};
+const res = {}, marks = [];
+let last = null, events = 0, absSeen = false, stream = null, pos = null, running = false;
+
+for (const [id, name] of tests) {
+  const li = document.createElement('li');
+  li.innerHTML = '<b></b><span class="st"></span><small></small>';
+  li.children[0].textContent = name;
+  li.id = 't-' + id;
+  $('list').append(li);
+  set(id, 'open', '');
+}
+function set(id, s, note) {
+  res[id] = {s, note};
+  const li = $('t-' + id);
+  li.children[1].textContent = words[s];
+  li.children[1].className = 'st ' + s;
+  li.children[2].textContent = note;
+  report();
+}
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const limit = (p, ms, what) => Promise.race([p, wait(ms).then(() => { throw new Error(what || 'Zeit abgelaufen'); })]);
+const r1 = v => v == null ? null : Math.round(v * 10) / 10;
+
+/* Blickrichtung der Rückkamera aus den Lagewinkeln (W3C: Z-X'-Y'') */
+function view(a, b, g) {
+  const k = Math.PI / 180, A = a * k, B = b * k, G = g * k;
+  const x = -(Math.cos(A) * Math.sin(G) + Math.sin(A) * Math.sin(B) * Math.cos(G));
+  const y = -(Math.sin(A) * Math.sin(G) - Math.cos(A) * Math.sin(B) * Math.cos(G));
+  const z = -Math.cos(B) * Math.cos(G);
+  return {heading: (Math.atan2(x, y) / k + 360) % 360, pitch: Math.asin(Math.max(-1, Math.min(1, z))) / k};
+}
+function onOri(e) {
+  if (e.alpha == null || e.beta == null) return;
+  const abs = e.type === 'deviceorientationabsolute' || e.absolute === true;
+  if (abs) absSeen = true; else if (absSeen) return;
+  events++;
+  const v = view(e.alpha, e.beta, e.gamma);
+  const ios = typeof e.webkitCompassHeading === 'number';
+  last = {a: r1(e.alpha), b: r1(e.beta), g: r1(e.gamma), abs, ios: ios ? r1(e.webkitCompassHeading) : null,
+    acc: ios ? r1(e.webkitCompassAccuracy) : null, cam: r1(v.heading), pitch: r1(v.pitch),
+    screen: screen.orientation ? screen.orientation.angle : (window.orientation || 0)};
+  const h = ios ? last.ios : last.cam;
+  $('live').textContent = (ios || abs ? 'Richtung ' + Math.round(h) % 360 + '°' : 'Kein Nordbezug') + ', Neigung ' + Math.round(last.pitch) + '°';
+}
+
+async function motion() {
+  if (typeof DeviceOrientationEvent === 'undefined') return set('motion', 'bad', 'Der Browser kennt keinen Lagesensor.');
+  let denied = false;
+  if (DeviceOrientationEvent.requestPermission) {
+    /* true: auch der Kompass (neuere Chrome-Versionen), iOS ignoriert den Wert */
+    denied = await DeviceOrientationEvent.requestPermission(true).catch(() => 'denied') !== 'granted';
+  }
+  removeEventListener('deviceorientationabsolute', onOri);
+  removeEventListener('deviceorientation', onOri);
+  addEventListener('deviceorientationabsolute', onOri);
+  addEventListener('deviceorientation', onOri);
+  events = 0;
+  await wait(3000);
+  if (!last || !events) return set('motion', 'bad', denied ? 'Zugriff abgelehnt. Seite neu laden und erlauben.' : 'Es kommen keine Sensordaten an.');
+  const hz = Math.round(events / 3) + ' Messungen pro Sekunde';
+  if (last.ios != null) {
+    if (last.acc < 0) return set('motion', 'warn', hz + ', Kompass noch nicht kalibriert. Handy in einer Acht bewegen.');
+    return set('motion', 'ok', hz + ', Kompass laut Gerät ±' + last.acc + '°');
+  }
+  set('motion', last.abs ? 'ok' : 'warn', hz + (last.abs ? ', mit Nordbezug' : ', aber ohne Nordbezug'));
+}
+async function camera() {
+  if (!navigator.mediaDevices) return set('camera', 'bad', 'Kein Kamerazugriff möglich (HTTPS nötig).');
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  stream = await navigator.mediaDevices.getUserMedia({audio: false, video: {facingMode: {ideal: 'environment'}, width: {ideal: 1920}, height: {ideal: 1080}}});
+  $('video').srcObject = stream;
+  $('stop').textContent = 'Kamera ausschalten';
+  $('video').play().catch(() => {});
+  const t = stream.getVideoTracks()[0], s = t.getSettings(), c = t.getCapabilities ? t.getCapabilities() : {};
+  const back = s.facingMode !== 'user';
+  set('camera', back ? 'ok' : 'warn', s.width + ' × ' + s.height + (back ? '' : ', aber Frontkamera') + (c.zoom ? ', Zoom ' + c.zoom.min + '–' + c.zoom.max : '') + (t.label ? ', ' + t.label : ''));
+}
+async function gps() {
+  if (!navigator.geolocation) return set('gps', 'bad', 'Kein Standortdienst.');
+  const p = await new Promise((ok, no) => navigator.geolocation.getCurrentPosition(ok, no, {enableHighAccuracy: true, timeout: 20000, maximumAge: 0}));
+  pos = p.coords;
+  set('gps', pos.accuracy <= 50 ? 'ok' : 'warn', '±' + Math.round(pos.accuracy) + ' m, Höhe ' + (pos.altitude == null ? 'unbekannt' : Math.round(pos.altitude) + ' m (±' + Math.round(pos.altitudeAccuracy || 0) + ' m)'));
+}
+
+function tile(lat, lon, z) {
+  const n = 2 ** z, f = lat * Math.PI / 180;
+  const X = (lon + 180) / 360 * n, Y = (1 - Math.asinh(Math.tan(f)) / Math.PI) / 2 * n;
+  const x = Math.floor(X), y = Math.floor(Y);
+  return {z, x, y, tms: n - 1 - y, fx: X - x, fy: Y - y};
+}
+/* Lädt mit CORS und liest Pixel. Nur so lässt sich eine Kachel später auf 3D-Gelände legen. */
+async function pixels(url) {
+  const r = await limit(fetch(url, {mode: 'cors'}), 15000);
+  if (!r.ok) { const e = new Error('HTTP ' + r.status); e.http = r.status; throw e; }
+  const blob = await r.blob(), src = URL.createObjectURL(blob);
+  const img = await load(src);
+  const c = document.createElement('canvas');
+  c.width = img.naturalWidth; c.height = img.naturalHeight;
+  const x = c.getContext('2d', {willReadFrequently: true});
+  x.drawImage(img, 0, 0);
+  return {src, w: c.width, h: c.height, d: x.getImageData(0, 0, c.width, c.height).data};
+}
+function load(src) {
+  return limit(new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('Bild lädt nicht')); i.src = src; }), 15000);
+}
+function show(src, text) {
+  const f = document.createElement('figure'), d = document.createElement('div'), i = new Image(), c = document.createElement('figcaption');
+  i.src = src; i.alt = ''; c.textContent = text; d.append(i); f.append(d, c); $('tiles').append(f);
+}
+const here = () => pos ? {lat: pos.latitude, lon: pos.longitude} : {lat: -44.70, lon: 169.13};
+
+async function dem() {
+  const p = here(), t = tile(p.lat, p.lon, 12), errs = [];
+  for (const [name, url] of [
+    ['AWS', `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${t.z}/${t.x}/${t.y}.png`],
+    ['Mapterhorn', `https://tiles.mapterhorn.com/${t.z}/${t.x}/${t.y}.webp`]
+  ]) {
+    try {
+      const q = await pixels(url);
+      const i = (Math.min(q.h - 1, Math.floor(t.fy * q.h)) * q.w + Math.min(q.w - 1, Math.floor(t.fx * q.w))) * 4;
+      const h = q.d[i] * 256 + q.d[i + 1] + q.d[i + 2] / 256 - 32768;
+      show(q.src, 'Höhendaten (Rohbild)');
+      const fine = h > -500 && h < 9000;
+      return set('dem', fine ? 'ok' : 'warn', name + ', Gelände ' + (pos ? 'bei dir ' : 'bei Wanaka ') + Math.round(h) + ' m' + (errs.length ? ' (' + errs.join(', ') + ')' : ''));
+    } catch (e) { errs.push(name + ': ' + e.message); }
+  }
+  set('dem', 'bad', errs.join(', '));
+}
+async function kk7(id, layer, name) {
+  const host = encodeURIComponent(location.hostname || 'localhost');
+  const url = t => `https://thermal.kk7.ch/tiles/${layer}/${t.z}/${t.x}/${t.tms}.png?src=${host}`;
+  const p = here(), spots = [[pos ? 'bei dir' : 'Wanaka', p.lat, p.lon], ['Interlaken (Vergleich)', 46.686, 7.863]];
+  const notes = [];
+  let read = 0, seen = 0;
+  for (const [place, lat, lon] of spots) {
+    const u = url(tile(lat, lon, 10));
+    try {
+      const q = await pixels(u);
+      let n = 0;
+      for (let i = 3; i < q.d.length; i += 4) if (q.d[i] > 10) n++;
+      read++;
+      show(q.src, name + ' ' + place);
+      notes.push(place + ': lesbar, ' + Math.round(n / (q.d.length / 4) * 100) + ' % der Kachel gefärbt');
+    } catch (e) {
+      if (e.http) { notes.push(place + ': ' + e.message + (e.http === 404 ? ' (keine Daten)' : '')); if (e.http === 404) read++; continue; }
+      try { await load(u); seen++; show(u, name + ' ' + place); notes.push(place + ': sichtbar, aber nicht lesbar'); }
+      catch { notes.push(place + ': lädt nicht'); }
+    }
+  }
+  set(id, read === 2 ? 'ok' : read || seen ? 'warn' : 'bad', notes.join('. '));
+}
+
+const fail = {NotAllowedError: 'Zugriff abgelehnt.', NotFoundError: 'Nicht gefunden.', NotReadableError: 'Wird gerade von einer anderen App benutzt.'};
+async function step(id, fn) {
+  set(id, 'run', '');
+  try { await fn(); } catch (e) {
+    const geo = {1: 'Zugriff abgelehnt.', 2: 'Kein Signal.', 3: 'Kein Signal nach 20 Sekunden.'};
+    set(id, 'bad', id === 'gps' && geo[e.code] || fail[e.name] || e.message || String(e));
+  }
+}
+$('start').onclick = async () => {
+  if (running) return;
+  running = true;
+  $('start').textContent = 'Check läuft …';
+  $('msg').textContent = '';
+  $('tiles').replaceChildren();
+  /* Bewegungssensor zuerst: iOS erlaubt die Abfrage nur direkt nach dem Tippen. */
+  const m = step('motion', motion);
+  set('https', isSecureContext ? 'ok' : 'bad', isSecureContext ? location.hostname : 'Die Seite muss über https:// laufen.');
+  const gl = document.createElement('canvas').getContext('webgl2');
+  set('webgl', gl ? 'ok' : 'bad', gl ? 'Texturen bis ' + gl.getParameter(gl.MAX_TEXTURE_SIZE) + ' px' : 'WebGL 2 fehlt.');
+  await m;
+  await step('camera', camera);
+  await step('gps', gps);
+  await step('dem', dem);
+  await step('kk7t', () => kk7('kk7t', 'thermals_all_all', 'Thermik'));
+  await step('kk7s', () => kk7('kk7s', 'skyways_all_all', 'Skyways'));
+  running = false;
+  $('start').textContent = 'Check wiederholen';
+  $('msg').textContent = 'Fertig. Wische weiter zur Kamera und dann zum Ergebnis.';
+};
+
+$('mark').onclick = () => {
+  if (!last) { $('marks').textContent = 'Es kommen noch keine Sensordaten an. Starte zuerst den Check.'; return; }
+  marks.push({...last});
+  $('marks').textContent = marks.length + (marks.length === 1 ? ' Messwert' : ' Messwerte') + ' gespeichert, zuletzt ' + Math.round(last.ios ?? last.cam) % 360 + '°.';
+  report();
+};
+function report() {
+  const L = ['Bergblick Technik-Check v1', new Date().toLocaleString('de-DE'), navigator.userAgent, 'Bildschirm ' + innerWidth + ' × ' + innerHeight + ' @' + devicePixelRatio];
+  if (pos) L.push('Gegend ca. ' + pos.latitude.toFixed(1) + ', ' + pos.longitude.toFixed(1));
+  L.push('');
+  for (const [id, name] of tests) if (res[id]) L.push(name + ': ' + words[res[id].s] + (res[id].note ? ' – ' + res[id].note : ''));
+  if (marks.length) L.push('', 'Messwerte:', ...marks.map(m => JSON.stringify(m)));
+  $('report').value = L.join('\n');
+}
+$('copy').onclick = async () => {
+  report();
+  try { await navigator.clipboard.writeText($('report').value); $('copied').textContent = 'Kopiert.'; }
+  catch { $('report').focus(); $('report').select(); $('copied').textContent = 'Text ist markiert. Bitte von Hand kopieren.'; }
+};
+$('stop').onclick = () => { if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; $('video').srcObject = null; $('stop').textContent = 'Kamera ist aus'; };
+
+const tabs = [...document.querySelectorAll('nav button')], pages = $('pages');
+const go = i => pages.scrollTo({left: i * pages.clientWidth, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth'});
+const cur = () => { const i = Math.round(pages.scrollLeft / pages.clientWidth); tabs.forEach((b, j) => b.setAttribute('aria-current', i === j)); };
+tabs.forEach((b, i) => b.onclick = () => go(i));
+pages.addEventListener('scroll', cur, {passive: true});
+cur();
+}
+</script>
+</body>
+</html>
