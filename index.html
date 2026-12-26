@@ -17,7 +17,9 @@ video{object-fit:cover}
 #head{font-weight:600;font-variant-numeric:tabular-nums}
 #top div:empty{display:none}
 #fly{position:fixed;top:calc(8px + env(safe-area-inset-top));right:12px;z-index:2;background:#0e1a23e6;font-weight:600;min-height:44px}
+#bare{position:fixed;top:calc(60px + env(safe-area-inset-top));right:12px;z-index:2;background:#0e1a23e6;min-height:44px}
 #info{margin-top:8px}
+.sim #info{max-width:calc(100% - 172px)}
 #panel{position:fixed;left:0;right:0;bottom:0;background:#0e1a23fa;padding-bottom:env(safe-area-inset-bottom)}
 nav{display:flex;border-bottom:1px solid #334450}
 nav button{flex:1;border:0;background:none;color:#b4c4cf;min-height:46px;font:inherit;font-size:15px;padding:0;border-bottom:3px solid transparent}
@@ -44,6 +46,8 @@ a{color:#9bd3ff}
 #start{position:fixed;inset:0;background:#0e1a23;overflow-y:auto;display:flex}
 #start>div{margin:auto;max-width:440px;padding:calc(20px + env(safe-area-inset-top)) 20px calc(20px + env(safe-area-inset-bottom))}
 h1{font-size:clamp(30px,9.8vw,48px);line-height:1.05;margin:0 0 32px;text-align:center}
+h2{font-size:15px;font-weight:600;color:#b4c4cf;margin:20px 0 8px}
+.sims{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
 #start button{display:block;width:100%;min-height:52px;margin:0 0 10px;font-size:17px}
 @media(orientation:landscape) and (max-height:520px){#panel{left:50%}#cards{height:142px}}
 </style>
@@ -51,6 +55,7 @@ h1{font-size:clamp(30px,9.8vw,48px);line-height:1.05;margin:0 0 32px;text-align:
 <body>
 <div id="view"><video id="video" playsinline muted autoplay></video><canvas id="gl"></canvas><canvas id="lab"></canvas></div>
 <button id="fly" class="b" hidden>Aus der Luft</button>
+<button id="bare" class="b" aria-pressed="false" hidden>Berge ausblenden</button>
 <div id="top"><div id="head"></div><div id="info" aria-live="polite"></div></div>
 <div id="panel" hidden>
 <nav aria-label="Bereiche"><button>Karte</button><button>Ausrichten</button><button>Aufnahme</button><button>Info</button></nav>
@@ -87,15 +92,15 @@ h1{font-size:clamp(30px,9.8vw,48px);line-height:1.05;margin:0 0 32px;text-align:
 <h1>ThermikThorsten</h1>
 <button class="b p" id="live">Mit Kamera starten</button>
 <button class="b" id="airstart">Aus der Luft starten</button>
-<button class="b" data-demo="46.6975,7.8517,Interlaken">Demo: Interlaken</button>
-<button class="b" data-demo="-44.6972,169.0461,Wanaka">Demo: Wanaka</button>
-<small id="startMsg" aria-live="polite">Die Demo läuft ohne Kamera und Sensoren, zum Üben auf dem Sofa. Zum Laden der Karten gehen Kachelnummern deiner Gegend an kk7 und AWS, für Gipfelnamen dein auf etwa 1 km gerundeter Standort an OpenStreetMap.</small>
+<h2>Simulation</h2>
+<div class="sims"><button class="b" data-demo="47.17572,11.81720,Zillertal,120">Zillertal</button><button class="b" data-demo="48.06222,8.01194,Kandel,200">Kandel</button><button class="b" data-demo="46.6975,7.8517,Interlaken,165">Interlaken</button><button class="b" data-demo="-44.6972,169.0461,Wanaka,300">Wanaka</button></div>
+<small id="startMsg" aria-live="polite">Die Simulation läuft ohne Kamera und Sensoren, zum Üben auf dem Sofa. Zum Laden der Karten gehen Kachelnummern deiner Gegend an kk7 und AWS, für Gipfelnamen dein auf etwa 1 km gerundeter Standort an OpenStreetMap.</small>
 </div></div>
 <script>
 {
 const $ = id => document.getElementById(id), D = Math.PI / 180, R0 = 6371000;
 const S = {mode: null, name: '', eye: null, gps: null, yaw: 0, pitch: 0, fov: 70, cy: null, bias: 0, flying: false, fix: null, now: null, corr: 0, air: {follow: false, on: false, lat: 0, lon: 0, alt: 0, go: false, sens: false, t: 0}, aligned: false, wch: null, wacc: null, raw: null, sens: null,
-  look: {h: 0, p: -2}, err: {h: 0, p: 0}, t: true, s: false, hot: true, peaks: true, relief: true, iso: true, op: .5, align: false, auto: true, locked: false, note: '', rate: 0};
+  look: {h: 0, p: -2}, err: {h: 0, p: 0}, t: true, s: false, bare: false, hot: true, peaks: true, relief: true, iso: true, op: .5, align: false, auto: true, locked: false, note: '', rate: 0};
 try { const o = JSON.parse(localStorage.getItem('thermikthorsten-4') || '{}'); if (o.fov >= 55 && o.fov <= 90) S.fov = o.fov; if (Math.abs(o.bias) <= 12) S.bias = o.bias; if (Math.abs(o.corr) <= 80) S.corr = o.corr; } catch {}
 const save = () => { try { localStorage.setItem('thermikthorsten-4', JSON.stringify({fov: S.fov, bias: S.bias, corr: S.corr})); } catch {} };
 const info = t => { if ($('info').textContent !== t) $('info').textContent = t; };
@@ -329,7 +334,7 @@ function size(force) {
 function terrain(b, F, shade) {
   gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, cg.width, cg.height); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST);
   gl.clearBufferfv(gl.COLOR, 0, shade === 2 ? [.62, .77, .90, 1] : shade ? [.56, .76, .91, 1] : [0, 0, 0, 0]); gl.clearBufferfv(gl.COLOR, 1, [0, 0, 0, 0]); gl.clearBufferfv(gl.DEPTH, 0, [1]);
-  gl.useProgram(P1); const u = U.a; gl.uniform3fv(u.r, b.r); gl.uniform3fv(u.u, b.u); gl.uniform3fv(u.f, b.f); gl.uniform2f(u.k, 2 * F / W, 2 * F / H); gl.uniform1i(u.shade, +shade); gl.uniform1i(u.air, S.air.on ? 1 : 0); gl.uniform3fv(u.eye, eyeOff()); gl.uniform1f(u.o, S.op); gl.uniform1f(u.px, dpr); gl.uniform1f(u.relief, S.relief ? 1 : 0); gl.uniform1f(u.iso, S.iso ? 1 : 0); gl.uniform2f(u.range, mesh.lo, mesh.hi);
+  gl.useProgram(P1); const u = U.a; gl.uniform3fv(u.r, b.r); gl.uniform3fv(u.u, b.u); gl.uniform3fv(u.f, b.f); gl.uniform2f(u.k, 2 * F / W, 2 * F / H); gl.uniform1i(u.shade, +shade); gl.uniform1i(u.air, S.air.on ? 1 : 0); gl.uniform3fv(u.eye, eyeOff()); gl.uniform1f(u.o, sim() && S.bare ? Math.min(1, S.op * 1.6) : S.op); gl.uniform1f(u.px, dpr); gl.uniform1f(u.relief, S.relief ? 1 : 0); gl.uniform1f(u.iso, S.iso ? 1 : 0); gl.uniform2f(u.range, mesh.lo, mesh.hi);
   [['t', u.tt, u.at], ['s', u.ts, u.as]].forEach(([id, sam, uv], i) => {
     const m = mosaic[id], on = m && m.m === mesh && S[id]; gl.activeTexture(gl.TEXTURE0 + i);
     if (on && m.dirty) { m.dirty = false; const fresh = !m.tex; if (fresh) m.tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, m.tex); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, m.cv); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.generateMipmap(gl.TEXTURE_2D); if (fresh) { gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); } }
@@ -339,7 +344,7 @@ function terrain(b, F, shade) {
   gl.bindVertexArray(vao); gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, 0); gl.bindVertexArray(null);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.disable(gl.DEPTH_TEST); if (!shade) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); }
   gl.useProgram(P2); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tc); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, td);
-  gl.uniform1i(U.b.c, 0); gl.uniform1i(U.b.e, 1); gl.uniform1i(U.b.ridge, !shade && (S.iso || S.align) ? 1 : 0); gl.uniform1f(U.b.px, dpr); gl.uniform1f(U.b.base, S.align ? .4 : .1);
+  gl.uniform1i(U.b.c, 0); gl.uniform1i(U.b.e, 1); gl.uniform1i(U.b.ridge, !shade && (S.iso || S.align) ? 1 : 0); gl.uniform1f(U.b.px, dpr); gl.uniform1f(U.b.base, S.align ? .4 : sim() && S.bare ? .5 : .1);
   if (!shade) { const v = summits(b, F).slice(0, 12), a = new Float32Array(24); v.forEach((q, i) => { a[i * 2] = q.x * dpr; a[i * 2 + 1] = cg.height - q.y * dpr; }); gl.uniform1i(U.b.np, v.length); gl.uniform2fv(U.b['pk[0]'], a); }
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
@@ -419,9 +424,10 @@ function labels(b, F) {
     lx.strokeStyle = '#0e1a23d0'; lx.lineWidth = 3; lx.strokeText(t, X, Y); lx.fillStyle = '#fff'; lx.fillText(t, X, Y);
   }
 }
+const sim = () => S.mode === 'demo' || S.air.on; /* kein Kamerabild im Hintergrund */
 function draw() {
   size(); track(); airStep(); const F = focal(), b = overlay(); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, cg.width, cg.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-  if (mesh && b && count) { if (S.air.on) terrain(b, F, 2); else if (S.mode === 'demo') terrain(turn(S.raw, S.err.h, S.err.p), F, true); terrain(b, F, false); }
+  if (mesh && b && count) { if (sim() && S.bare) ; else if (S.air.on) terrain(b, F, 2); else if (S.mode === 'demo') terrain(turn(S.raw, S.err.h, S.err.p), F, true); terrain(b, F, false); }
   labels(b, F);
 }
 function status() {
@@ -482,7 +488,9 @@ function track() {
   const f = S.fix; if (!f || f.alt == null) return; const dt = Math.min(3, (performance.now() - f.t) / 1000), q = {lat: f.lat + f.vn * dt / R0 / D, lon: f.lon + f.ve * dt / (R0 * Math.cos(f.lat * D)) / D, alt: f.alt + f.vz * dt};
   const n = S.now, k = n && Math.abs(n.lat - q.lat) < .003 && Math.abs(n.lon - q.lon) < .004 ? .12 : 1; S.now = n ? {lat: n.lat + (q.lat - n.lat) * k, lon: n.lon + (q.lon - n.lon) * k, alt: n.alt + (q.alt - n.alt) * (k === 1 ? 1 : .05)} : q;
 }
-function begin(mode) { S.mode = mode; $('start').hidden = true; $('panel').hidden = false; $('fly').hidden = false; go(0, true); loop(); }
+function bareUI() { $('bare').hidden = !sim(); document.body.classList.toggle('sim', sim()); $('bare').textContent = S.bare ? 'Berge einblenden' : 'Berge ausblenden'; $('bare').setAttribute('aria-pressed', S.bare); }
+$('bare').onclick = () => { S.bare = !S.bare; bareUI(); };
+function begin(mode) { S.mode = mode; bareUI(); $('start').hidden = true; $('panel').hidden = false; $('fly').hidden = false; go(0, true); loop(); }
 /* iOS: Sensorabfrage nur direkt nach dem Tippen */
 let listening = false;
 async function motion() {
@@ -509,7 +517,7 @@ $('live').onclick = () => startLive(false); $('airstart').onclick = () => startL
 const altUI = () => { $('alt').value = S.air.alt; $('altO').textContent = Math.round(S.air.alt) + ' m'; };
 function airUI() {
   const a = S.air; $('fly').textContent = a.on ? (S.mode === 'demo' ? 'Zum Boden' : 'Kamera') : 'Aus der Luft'; $('air').hidden = !a.on; $('adj').hidden = a.on; tabs[1].textContent = a.on ? 'Flug' : 'Ausrichten';
-  $('video').style.visibility = a.on ? 'hidden' : ''; $('go').textContent = a.go ? 'Anhalten' : 'Losfliegen'; $('go').setAttribute('aria-pressed', a.go); const lv = S.mode === 'live'; $('home').textContent = lv ? (a.follow ? 'Folgt GPS' : 'GPS folgen') : 'Zum Standort'; $('home').setAttribute('aria-pressed', a.follow); altUI();
+  bareUI(); $('video').style.visibility = a.on ? 'hidden' : ''; $('go').textContent = a.go ? 'Anhalten' : 'Losfliegen'; $('go').setAttribute('aria-pressed', a.go); const lv = S.mode === 'live'; $('home').textContent = lv ? (a.follow ? 'Folgt GPS' : 'GPS folgen') : 'Zum Standort'; $('home').setAttribute('aria-pressed', a.follow); altUI();
   $('airHint').textContent = a.sens || S.mode === 'live' ? 'Handy neigen und drehen ändert den Blick. Ein Finger verschiebt, zwei Finger ändern die Höhe.' : 'Ein Finger dreht den Blick, zwei Finger ändern die Höhe.'; cur();
 }
 function airHome() { const a = S.air, h = S.home; a.follow = S.mode === 'live'; a.lat = h.lat; a.lon = h.lon; a.go = false; a.alt = Math.min(4000, h.ground + 700); airUI(); }
@@ -535,7 +543,7 @@ function airStep() {
   if (!building && Math.hypot(o[0], o[1]) > 4000 && now - (a.tried || 0) > 4000 && now > (S.retry || 0)) { a.tried = now; build(a.lat, a.lon, null); }
 }
 document.querySelectorAll('[data-demo]').forEach(b => b.onclick = () => {
-  const [la, lo, n] = b.dataset.demo.split(','); S.name = n; S.look.h = n === 'Interlaken' ? 165 : 300; S.raw = fromLook(S.look.h, S.look.p);
+  const [la, lo, n, hd] = b.dataset.demo.split(','); S.name = n; S.look.h = +hd || 0; S.look.p = -4; S.raw = fromLook(S.look.h, S.look.p);
   S.err = {h: (Math.random() < .5 ? -1 : 1) * (7 + Math.random() * 6), p: Math.random() * 2 - 1}; S.pitch = 0; S.yaw = 0; begin('demo'); build(+la, +lo, null);
 });
 
@@ -694,7 +702,7 @@ $('shot').onclick = async () => {
   draw(); const two = S.air.on ? 1 : 2, val = JSON.stringify(values()), w = cg.width, h = cg.height, c = document.createElement('canvas'), x = c.getContext('2d'), fs = Math.round(w / 34);
   x.font = `${fs}px ui-monospace,Menlo,monospace`; const per = Math.floor((w * two - fs * 2) / x.measureText('0').width), lines = []; let ln = '';
   for (const part of val.split(/(?<=,)/)) { if ((ln + part).length > per) { lines.push(ln); ln = ''; } ln += part; } lines.push(ln);
-  c.width = w * two; c.height = h + fs * (lines.length * 1.5 + 1.2); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+  c.width = w * two; c.height = h + fs * (lines.length * 1.5 + 1.2); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.fillStyle = '#0e1a23'; x.fillRect(0, 0, c.width, h);
   const v = $('video'); if (S.mode === 'live' && !S.air.on && v.videoWidth) { const s = Math.max(w / v.videoWidth, h / v.videoHeight), sw = w / s, sh = h / s; for (const X of [0, w]) x.drawImage(v, (v.videoWidth - sw) / 2, (v.videoHeight - sh) / 2, sw, sh, X, 0, w, h); }
   x.drawImage(cg, w * (two - 1), 0); x.drawImage(lab, w * (two - 1), 0);
   x.font = `${fs}px ui-monospace,Menlo,monospace`; x.fillStyle = '#000'; x.textBaseline = 'top'; lines.forEach((t, i) => x.fillText(t, fs, h + fs * (.8 + i * 1.5)));
