@@ -17,9 +17,16 @@ video{object-fit:cover}
 #head{font-weight:600;font-variant-numeric:tabular-nums}
 #top div:empty{display:none}
 #fly{position:fixed;top:calc(8px + env(safe-area-inset-top));right:12px;z-index:2;background:#0e1a23e6;font-weight:600;min-height:44px}
-#bare{position:fixed;top:calc(60px + env(safe-area-inset-top));right:12px;z-index:2;background:#0e1a23e6;min-height:44px}
+#view3{position:fixed;top:calc(60px + env(safe-area-inset-top));right:12px;z-index:2;background:#0e1a23e6;color:#fff;border:1px solid #6d818f;border-radius:9px;min-height:44px;padding:0 12px;font:16px system-ui,sans-serif}
+#stick{position:fixed;left:16px;bottom:calc(var(--ph,250px) + 26px);width:124px;height:124px;border-radius:50%;background:#0e1a2380;border:1.5px solid #ffffff70;touch-action:none;z-index:2;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#stick i{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px;border-radius:50%;background:#ffd23f;border:2px solid #0e1a23;pointer-events:none}
+#lift{position:fixed;right:16px;bottom:calc(var(--ph,250px) + 26px);display:grid;gap:10px;z-index:2}
+#lift button{font-size:19px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;width:58px;height:57px;border-radius:14px;background:#0e1a23b0;border-color:#ffffff70}
+#cred{position:fixed;left:8px;bottom:calc(var(--ph,250px) + 3px);font-size:11px;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000}#cred a{color:inherit}
+nav #fold{flex:0 0 46px;font-size:18px}
+.slim #cards{height:0}
 #info{margin-top:8px}
-.sim #info{max-width:calc(100% - 172px)}
+.sim #info{max-width:calc(100% - 150px)}
 #panel{position:fixed;left:0;right:0;bottom:0;background:#0e1a23fa;padding-bottom:env(safe-area-inset-bottom)}
 nav{display:flex;border-bottom:1px solid #334450}
 nav button{flex:1;border:0;background:none;color:#b4c4cf;min-height:46px;font:inherit;font-size:15px;padding:0;border-bottom:3px solid transparent}
@@ -55,10 +62,13 @@ h2{font-size:15px;font-weight:600;color:#b4c4cf;margin:20px 0 8px}
 <body>
 <div id="view"><video id="video" playsinline muted autoplay></video><canvas id="gl"></canvas><canvas id="lab"></canvas></div>
 <button id="fly" class="b" hidden>Aus der Luft</button>
-<button id="bare" class="b" aria-pressed="false" hidden>Berge ausblenden</button>
+<select id="view3" aria-label="Untergrund" hidden><option value="sat">Satellit</option><option value="relief">Relief</option><option value="bare">Nur Overlay</option></select>
+<div id="stick" role="application" aria-label="Steuerknüppel: vor, zurück und Kurven" hidden><i></i></div>
+<div id="lift" hidden><button class="b" data-l="1" aria-label="Steigen">▲</button><button class="b" data-l="-1" aria-label="Sinken">▼</button></div>
+<div id="cred" hidden></div>
 <div id="top"><div id="head"></div><div id="info" aria-live="polite"></div></div>
 <div id="panel" hidden>
-<nav aria-label="Bereiche"><button>Karte</button><button>Ausrichten</button><button>Aufnahme</button><button>Info</button></nav>
+<nav aria-label="Bereiche"><button>Karte</button><button>Ausrichten</button><button>Aufnahme</button><button>Info</button><button id="fold" aria-label="Bedienfeld einklappen" aria-expanded="true">▾</button></nav>
 <div id="cards">
 <section aria-label="Karte">
 <div class="checks"><label class="c"><input type="checkbox" id="cT" checked>Thermik</label><label class="c"><input type="checkbox" id="cD" checked>Tiefe</label><label class="c"><input type="checkbox" id="cP" checked>Gipfel</label><label class="c"><input type="checkbox" id="cS">Skyways</label><label class="c"><input type="checkbox" id="cH" checked>Höhenlinien</label><label class="c"><input type="checkbox" id="cR" checked>Hotspots</label></div>
@@ -68,7 +78,7 @@ h2{font-size:15px;font-weight:600;color:#b4c4cf;margin:20px 0 8px}
 <section aria-label="Ausrichten und Flug">
 <div id="air" hidden>
 <div class="row"><label for="alt">Höhe</label><input type="range" id="alt" min="100" max="6000" step="10"><output id="altO" style="flex-basis:64px"></output></div>
-<div class="row"><button class="b p" id="go" aria-pressed="false">Losfliegen</button><button class="b" id="home" aria-pressed="false">Zum Standort</button></div>
+<div class="row"><button class="b p" id="go" aria-pressed="false">Losfliegen</button><button class="b" id="eyes"></button><button class="b" id="home" aria-pressed="false">Zum Standort</button></div>
 <small id="airHint"></small>
 </div>
 <div id="adj">
@@ -83,7 +93,7 @@ h2{font-size:15px;font-weight:600;color:#b4c4cf;margin:20px 0 8px}
 </section>
 <section aria-label="Info">
 <small id="stat"></small>
-<small>Hotspots sind die dichtesten Stellen der Thermikkarte, von der App berechnet. Thermik und Skyways: <a href="https://thermal.kk7.ch" target="_blank" rel="noopener">thermal.kk7.ch</a> (CC BY-NC-SA 4.0). Höhen: Terrain Tiles auf AWS (Mapzen u. a.). Gipfel: © OpenStreetMap-Mitwirkende.</small>
+<small>Hotspots sind die dichtesten Stellen der Thermikkarte, von der App berechnet. Thermik und Skyways: <a href="https://thermal.kk7.ch" target="_blank" rel="noopener">thermal.kk7.ch</a> (CC BY-NC-SA 4.0). Satellitenbilder: <a href="https://cloudless.eox.at" target="_blank" rel="noopener">EOxCloudless</a> by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2020), CC BY-NC-SA 4.0. Luftbilder: <a href="https://basemap.at" target="_blank" rel="noopener">basemap.at</a> (CC BY 4.0), © <a href="https://www.swisstopo.admin.ch" target="_blank" rel="noopener">swisstopo</a>. Höhen: Terrain Tiles auf AWS (Mapzen u. a.). Gipfel: © OpenStreetMap-Mitwirkende.</small>
 <small>Nur eine Zusatzanzeige: statistische Flugdaten, keine aktuelle Thermik. Lufträume, Wind, Leitungen und Seilbahnen fehlen. Gleitzahl ohne Wind, bis zum Boden am Hotspot.</small>
 </section>
 </div>
@@ -94,13 +104,13 @@ h2{font-size:15px;font-weight:600;color:#b4c4cf;margin:20px 0 8px}
 <button class="b" id="airstart">Aus der Luft starten</button>
 <h2>Simulation</h2>
 <div class="sims"><button class="b" data-demo="47.17572,11.81720,Zillertal,120">Zillertal</button><button class="b" data-demo="48.06222,8.01194,Kandel,200">Kandel</button><button class="b" data-demo="46.6975,7.8517,Interlaken,165">Interlaken</button><button class="b" data-demo="-44.6972,169.0461,Wanaka,300">Wanaka</button></div>
-<small id="startMsg" aria-live="polite">Die Simulation läuft ohne Kamera und Sensoren, zum Üben auf dem Sofa. Zum Laden der Karten gehen Kachelnummern deiner Gegend an kk7 und AWS, für Gipfelnamen dein auf etwa 1 km gerundeter Standort an OpenStreetMap.</small>
+<small id="startMsg" aria-live="polite">Die Simulation läuft ohne Kamera und Sensoren, zum Üben auf dem Sofa. Zum Laden der Karten gehen Kachelnummern der Gegend an kk7, AWS und die Anbieter der Satellitenbilder, für Gipfelnamen dein auf etwa 1 km gerundeter Standort an OpenStreetMap.</small>
 </div></div>
 <script>
 {
 const $ = id => document.getElementById(id), D = Math.PI / 180, R0 = 6371000;
-const S = {mode: null, name: '', eye: null, gps: null, yaw: 0, pitch: 0, fov: 70, cy: null, bias: 0, flying: false, fix: null, now: null, corr: 0, air: {follow: false, on: false, lat: 0, lon: 0, alt: 0, go: false, sens: false, t: 0}, aligned: false, wch: null, wacc: null, raw: null, sens: null,
-  look: {h: 0, p: -2}, err: {h: 0, p: 0}, t: true, s: false, bare: false, hot: true, peaks: true, relief: true, iso: true, op: .5, align: false, auto: true, locked: false, note: '', rate: 0};
+const S = {mode: null, name: '', eye: null, gps: null, yaw: 0, pitch: 0, fov: 70, cy: null, bias: 0, flying: false, fix: null, now: null, corr: 0, air: {touch: false, turn: 0, tilt: 0, sx: 0, sy: 0, v: 0, w: 0, lift: 0, vl: 0, follow: false, on: false, lat: 0, lon: 0, alt: 0, go: false, sens: false, t: 0}, aligned: false, wch: null, wacc: null, raw: null, sens: null,
+  look: {h: 0, p: -2}, err: {h: 0, p: 0}, t: true, s: false, view: 'sat', hot: true, peaks: true, relief: true, iso: true, op: .5, align: false, auto: true, locked: false, note: '', rate: 0};
 try { const o = JSON.parse(localStorage.getItem('thermikthorsten-4') || '{}'); if (o.fov >= 55 && o.fov <= 90) S.fov = o.fov; if (Math.abs(o.bias) <= 12) S.bias = o.bias; if (Math.abs(o.corr) <= 80) S.corr = o.corr; } catch {}
 const save = () => { try { localStorage.setItem('thermikthorsten-4', JSON.stringify({fov: S.fov, bias: S.bias, corr: S.corr})); } catch {} };
 const info = t => { if ($('info').textContent !== t) $('info').textContent = t; };
@@ -146,7 +156,8 @@ function focal() {
   if (!vw || S.mode === 'demo' || S.air.on) { vw = W > H ? 16 : 9; vh = W > H ? 9 : 16; }
   return Math.max(vw, vh) / 2 / Math.tan(S.fov * D / 2) * Math.max(W / vw, H / vh);
 }
-const overlay = () => S.raw && (S.air.on ? turn(S.raw, S.air.sens || S.mode === 'live' ? S.yaw : 0, 0) : turn(S.raw, S.yaw, S.pitch));
+const overlay = () => S.raw && (S.air.on ? (phone() ? turn(S.raw, S.yaw + S.air.turn, S.air.tilt) : fromLook(S.look.h, S.look.p)) : turn(S.raw, S.yaw, S.pitch));
+const phone = () => !S.air.touch && (S.air.sens || S.mode === 'live');
 /* Kompassrichtung auch beim Blick fast senkrecht nach unten */
 const courseOf = b => { const v = Math.abs(b.f[2]) > .8 ? mix(b.f, b.u, 1, b.f[2] < 0 ? 1 : -1) : b.f; return Math.atan2(v[0], v[1]); };
 
@@ -242,6 +253,42 @@ async function layer(id, name) {
 }
 function layers() { if (S.t || S.hot) layer('t', 'thermals_all_all'); if (S.s) layer('s', 'skyways_all_all'); }
 
+/* ---------- Satelliten- und Luftbilder: vier Stufen um den Blickpunkt, grob und weit bis fein und nah ---------- */
+const EOX = (z, x, y) => `https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2020_3857/default/g/${z}/${y}/${x}.jpg`;
+const AUT = (z, x, y) => `https://mapsneu.wien.gv.at/basemap/bmaporthofoto30cm/normal/google3857/${z}/${y}/${x}.jpeg`;
+const SUI = (z, x, y) => `https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/${z}/${x}/${y}.jpeg`;
+const pics = [null, null, null, null], pq = []; let pbusy = 0, picBad = 0;
+function region(lat, lon) { if (lat > 45.8 && lat < 47.81 && lon > 5.95 && lon < 9.6) return SUI; if (lat > 46.37 && lat < 49.02 && lon > 9.53 && lon < 17.17) return AUT; return null; }
+function pumpPics() {
+  while (pbusy < 8 && pq.length) { const j = pq.shift(); if (j.o.dead) continue; pbusy++; const im = new Image(); im.crossOrigin = 'anonymous'; let done = false;
+    const end = ok => { if (done) return; done = true; clearTimeout(t); pbusy--; if (!j.o.dead) { if (ok) put(j.o, im, j.i, j.j); else picBad++; j.o.left--; } pumpPics(); }, t = setTimeout(() => end(false), 15000); im.onload = () => end(true); im.onerror = () => end(false); im.src = j.url; }
+}
+const pc = document.createElement('canvas'), pxx = pc.getContext('2d', {willReadFrequently: true}); pc.width = pc.height = 8;
+function put(o, im, i, j) {
+  if (o.check) { /* außerhalb des Landes liefern die Dienste leere weiße oder schwarze Kacheln */
+    pxx.drawImage(im, 0, 0, 8, 8); const d = pxx.getImageData(0, 0, 8, 8).data; let lo = 0, hi = 0; for (let k = 0; k < 256; k += 4) { const v = Math.min(d[k], d[k + 1], d[k + 2]); if (v > 250) hi++; if (Math.max(d[k], d[k + 1], d[k + 2]) < 4) lo++; } if (hi > 58 || lo > 58) return; }
+  if (im.naturalWidth !== 256) return; gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, o.tex); gl.texSubImage2D(gl.TEXTURE_2D, 0, i * 256, j * 256, gl.RGBA, gl.UNSIGNED_BYTE, im); o.dirty = true;
+}
+function picSet(lat, lon, z, km, url, check) {
+  const p = span(lat, lon, z, km), w = (p.x1 - p.x0 + 1) * 256, h = (p.y1 - p.y0 + 1) * 256, tex = gl.createTexture(); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texStorage2D(gl.TEXTURE_2D, Math.floor(Math.log2(Math.max(w, h))) + 1, gl.RGBA8, w, h); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+  const o = {lat, lon, tex, w, h, n: p.n, x0: p.x0, y0: p.y0, url, check, dirty: false, mip: 0, left: (p.x1 - p.x0 + 1) * (p.y1 - p.y0 + 1)}, l = [], cx = mx(lon) * p.n - p.x0 - .5, cy = my(lat) * p.n - p.y0 - .5;
+  for (let j = 0; j <= p.y1 - p.y0; j++) for (let i = 0; i <= p.x1 - p.x0; i++) l.push({o, i, j, url: url(z, p.x0 + i, p.y0 + j), d: Math.hypot(i - cx, j - cy)});
+  l.sort((a, b) => a.d - b.d); pq.push(...l); return o;
+}
+const drop = o => { if (o) { o.dead = true; gl.deleteTexture(o.tex); } };
+function satStep() {
+  if (S.view !== 'sat' || !mesh) return; const a = S.air, lat = a.on ? a.lat : mesh.lat, lon = a.on ? a.lon : mesh.lon, r = region(lat, lon);
+  const want = r ? [[11, 26, EOX], [13, 9, EOX], [14, 5, r, 1], [16, 1.5, r, 1]] : [[11, 26, EOX], [13, 9, EOX], [14, 3.5, EOX], null];
+  want.forEach((w, i) => {
+    const l = pics[i] || (pics[i] = {cur: null, next: null}); if (!w) { drop(l.cur); drop(l.next); l.cur = l.next = null; return; }
+    const off = o => !o || o.url !== w[2] || Math.hypot((lat - o.lat) * 111, (lon - o.lon) * 111 * Math.cos(lat * D)) > w[1] * .4;
+    if (l.next && !l.next.dead && l.next.left <= 0) { drop(l.cur); l.cur = l.next; l.next = null; }
+    if (off(l.cur) && off(l.next)) { drop(l.next); const o = picSet(lat, lon, w[0], w[1], w[2], w[3]); if (l.cur) l.next = o; else l.cur = o; }
+  });
+  pumpPics(); const t = 'Bilder: <a href="https://cloudless.eox.at" target="_blank" rel="noopener">EOxCloudless</a>, Copernicus 2020' + (r === AUT ? ', <a href="https://basemap.at" target="_blank" rel="noopener">basemap.at</a>' : r === SUI ? ', © swisstopo' : ''); if (satStep.t !== t) $('cred').innerHTML = satStep.t = t;
+}
+
 /* ---------- Gipfelnamen ---------- */
 let peaks = [], peakNote = '', peakKey = '';
 async function names() {
@@ -278,15 +325,19 @@ function prog(name, vs, fs) {
 function initGL() {
   P1 = prog('a', `layout(location=0) in vec3 p;layout(location=1) in vec2 m;layout(location=2) in vec2 n;uniform vec3 r,u,f,eye;uniform vec2 k;out vec3 w;out vec2 q,h;
 void main(){vec3 a=p-eye;w=a;q=m;h=n;float z=dot(f,a);gl_Position=vec4(dot(r,a)*k.x,dot(u,a)*k.y,(z*60002.-240000.)/59998.,z);}`,
-  `in vec3 w;in vec2 q,h;layout(location=0) out vec4 c;layout(location=1) out vec4 e;uniform sampler2D tt,ts;uniform vec4 at,as;uniform float o,px,relief,iso;uniform vec2 range;uniform int shade,air;
-vec4 s(sampler2D t,vec4 a){if(a.z==0.)return vec4(0);vec2 v=a.xy+q*a.zw;return any(lessThan(v,vec2(0)))||any(greaterThan(v,vec2(1)))?vec4(0):texture(t,v);}
+  `in vec3 w;in vec2 q,h;layout(location=0) out vec4 c;layout(location=1) out vec4 e;uniform sampler2D tt,ts,i0,i1,i2,i3;uniform vec4 at,as,a0,a1,a2,a3;uniform int sat;uniform float o,px,relief,iso;uniform vec2 range;uniform int shade,air;
 vec4 over(vec4 a,vec4 b){return a+b*(1.-a.a);}
+/* Sentinel-Bilder sind sehr dunkel: aufhellen, etwas entsättigen */
+vec4 sun(vec4 a){if(a.a<.01)return a;vec3 c=pow(max(a.rgb/a.a,vec3(.001)),vec3(.62));c=mix(vec3(dot(c,vec3(.3,.59,.11))),c,.78)*vec3(1.06,1.,.98);return vec4(min(c,vec3(1)),1)*a.a;}
+vec4 s(sampler2D t,vec4 a){if(a.z==0.)return vec4(0);vec2 v=a.xy+q*a.zw;return any(lessThan(v,vec2(0)))||any(greaterThan(v,vec2(1)))?vec4(0):texture(t,v);}
 /* eine Linienschar; blendet aus, wo die Linien zu dicht lägen */
 float lines(float I,float wd){float f=max(fwidth(h.x)/I,1e-6);float x=abs(fract(h.x/I-.5)-.5)/f/px;return (1.-smoothstep(wd*.5,wd*.5+.9,x))*smoothstep(7.,16.,1./f/px);}
 void main(){float d=length(w);
 if(shade==2){float up=clamp((h.x-range.x)/(range.y-range.x),0.,1.);
 vec3 g=up<.5?mix(vec3(.36,.47,.27),vec3(.50,.52,.34),up*2.):mix(vec3(.50,.52,.34),vec3(.74,.71,.66),up*2.-1.);
-g*=.42+.82*h.y;g=mix(vec3(.24,.44,.58),g,smoothstep(.3,1.5,h.x));c=vec4(mix(g,vec3(.72,.83,.92),1.-exp(-d*d/5.5e8)),1);}
+g*=.42+.82*h.y;g=mix(vec3(.24,.44,.58),g,smoothstep(.3,1.5,h.x));
+if(sat>0){vec4 m=over(over(over(s(i3,a3),sat==2?s(i2,a2):sun(s(i2,a2))),sun(s(i1,a1))),sun(s(i0,a0)));if(m.a>.01)g=mix(g,min(vec3(1),m.rgb/m.a*1.08)*(.84+.24*h.y),m.a);}
+c=vec4(mix(g,vec3(.72,.83,.92),1.-exp(-d*d/5.5e8)),1);}
 else if(shade==1){vec3 n=normalize(cross(dFdx(w),dFdy(w)));if(n.z<0.)n=-n;float l=max(0.,dot(n,normalize(vec3(-.5,.35,.6))));vec3 g=mix(vec3(.40,.38,.33),vec3(.24,.33,.20),smoothstep(.55,.9,n.z));c=vec4(mix(g*(.35+.95*l),vec3(.66,.79,.89),1.-exp(-d/26000.)),1);}
 else{
 float far=smoothstep(log(700.),log(16000.),log(d)),up=clamp((h.x-range.x)/(range.y-range.x),0.,1.),near=air==1?1.:smoothstep(200.,900.,d),end=1.-smoothstep(24000.,34000.,d);
@@ -334,17 +385,21 @@ function size(force) {
 function terrain(b, F, shade) {
   gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, cg.width, cg.height); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST);
   gl.clearBufferfv(gl.COLOR, 0, shade === 2 ? [.62, .77, .90, 1] : shade ? [.56, .76, .91, 1] : [0, 0, 0, 0]); gl.clearBufferfv(gl.COLOR, 1, [0, 0, 0, 0]); gl.clearBufferfv(gl.DEPTH, 0, [1]);
-  gl.useProgram(P1); const u = U.a; gl.uniform3fv(u.r, b.r); gl.uniform3fv(u.u, b.u); gl.uniform3fv(u.f, b.f); gl.uniform2f(u.k, 2 * F / W, 2 * F / H); gl.uniform1i(u.shade, +shade); gl.uniform1i(u.air, S.air.on ? 1 : 0); gl.uniform3fv(u.eye, eyeOff()); gl.uniform1f(u.o, sim() && S.bare ? Math.min(1, S.op * 1.6) : S.op); gl.uniform1f(u.px, dpr); gl.uniform1f(u.relief, S.relief ? 1 : 0); gl.uniform1f(u.iso, S.iso ? 1 : 0); gl.uniform2f(u.range, mesh.lo, mesh.hi);
+  gl.useProgram(P1); const u = U.a; gl.uniform3fv(u.r, b.r); gl.uniform3fv(u.u, b.u); gl.uniform3fv(u.f, b.f); gl.uniform2f(u.k, 2 * F / W, 2 * F / H); gl.uniform1i(u.shade, +shade); gl.uniform1i(u.air, S.air.on ? 1 : 0); gl.uniform3fv(u.eye, eyeOff()); gl.uniform1f(u.o, sim() && S.view === 'bare' ? Math.min(1, S.op * 1.6) : S.op); gl.uniform1f(u.px, dpr); gl.uniform1f(u.relief, S.relief ? 1 : 0); gl.uniform1f(u.iso, S.iso ? 1 : 0); gl.uniform2f(u.range, mesh.lo, mesh.hi);
   [['t', u.tt, u.at], ['s', u.ts, u.as]].forEach(([id, sam, uv], i) => {
     const m = mosaic[id], on = m && m.m === mesh && S[id]; gl.activeTexture(gl.TEXTURE0 + i);
     if (on && m.dirty) { m.dirty = false; const fresh = !m.tex; if (fresh) m.tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, m.tex); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, m.cv); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.generateMipmap(gl.TEXTURE_2D); if (fresh) { gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); } }
     else gl.bindTexture(gl.TEXTURE_2D, on ? m.tex : blank);
     gl.uniform1i(sam, i); gl.uniform4f(uv, on ? m.off[0] : 0, on ? m.off[1] : 0, on ? m.sc[0] : 0, on ? m.sc[1] : 0);
   });
+  const sat = shade === 2 && S.view === 'sat'; gl.uniform1i(u.sat, sat ? pics[3] && pics[3].cur ? 2 : 1 : 0);
+  for (let i = 0; i < 4; i++) { const m = sat && pics[i] && pics[i].cur; gl.activeTexture(gl.TEXTURE2 + i); gl.bindTexture(gl.TEXTURE_2D, m ? m.tex : blank); gl.uniform1i(u['i' + i], 2 + i);
+    if (m && m.dirty && performance.now() - m.mip > 350) { m.dirty = false; m.mip = performance.now(); gl.generateMipmap(gl.TEXTURE_2D); }
+    if (m) gl.uniform4f(u['a' + i], (mesh.X0 * m.n - m.x0) * 256 / m.w, (mesh.Y0 * m.n - m.y0) * 256 / m.h, m.n / 4096 * 256 / m.w, m.n / 4096 * 256 / m.h); else gl.uniform4f(u['a' + i], 0, 0, 0, 0); }
   gl.bindVertexArray(vao); gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, 0); gl.bindVertexArray(null);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.disable(gl.DEPTH_TEST); if (!shade) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); }
   gl.useProgram(P2); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tc); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, td);
-  gl.uniform1i(U.b.c, 0); gl.uniform1i(U.b.e, 1); gl.uniform1i(U.b.ridge, !shade && (S.iso || S.align) ? 1 : 0); gl.uniform1f(U.b.px, dpr); gl.uniform1f(U.b.base, S.align ? .4 : sim() && S.bare ? .5 : .1);
+  gl.uniform1i(U.b.c, 0); gl.uniform1i(U.b.e, 1); gl.uniform1i(U.b.ridge, !shade && (S.iso || S.align) ? 1 : 0); gl.uniform1f(U.b.px, dpr); gl.uniform1f(U.b.base, S.align ? .4 : sim() && S.view === 'bare' ? .5 : .1);
   if (!shade) { const v = summits(b, F).slice(0, 12), a = new Float32Array(24); v.forEach((q, i) => { a[i * 2] = q.x * dpr; a[i * 2 + 1] = cg.height - q.y * dpr; }); gl.uniform1i(U.b.np, v.length); gl.uniform2fv(U.b['pk[0]'], a); }
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
@@ -362,7 +417,7 @@ function sees(o, p) { for (let k = 2; k < 88; k++) { const t = k / 90, z = o[2] 
 function summits(b, F) {
   if (!mesh) return []; const o = eyeOff(), on = away(), l = [], min = mesh.lo + (mesh.hi - mesh.lo) * (on ? .3 : .15), src = peaks.some(p => p.ok) ? peaks : mesh.tops;
   for (const p of src) { if (on ? p.el <= -9 || p.d > 25000 : !p.ok) continue; if (p.h <= min) continue;
-    const q = [p.v[0] * p.d - o[0], p.v[1] * p.d - o[1], p.el * p.d - o[2]], z = dot(b.f, q); if (z < 100) continue; const x = W / 2 + dot(b.r, q) / z * F, y = H / 2 - dot(b.u, q) / z * F; if (x > 0 && x < W && y > 40 && y < H - 235) l.push({p, x, y, s: on ? p.h - z * .06 : p.el * 1e4}); }
+    const q = [p.v[0] * p.d - o[0], p.v[1] * p.d - o[1], p.el * p.d - o[2]], z = dot(b.f, q); if (z < 100) continue; const x = W / 2 + dot(b.r, q) / z * F, y = H / 2 - dot(b.u, q) / z * F; if (x > 0 && x < W && y > 40 && y < H - PH) l.push({p, x, y, s: on ? p.h - z * .06 : p.el * 1e4}); }
   l.sort((a, c) => c.s - a.s || a.p.d - c.p.d); const r = [];
   for (const q of l) { if (!r.every(t => Math.abs(t.x - q.x) > 34 || Math.abs(t.y - q.y) > 34)) continue; if (on && !sees(o, [q.p.v[0] * q.p.d, q.p.v[1] * q.p.d, q.p.el * q.p.d + 15])) continue; r.push(q); if (r.length >= (on ? 5 : 12)) break; } return r;
 }
@@ -398,7 +453,7 @@ function columns(b, F) {
     g.addColorStop(0, `rgba(255,84,46,${al})`); g.addColorStop(.4, `rgba(255,120,60,${al * .7})`); g.addColorStop(1, 'rgba(255,190,120,0)');
     lx.lineCap = 'round'; for (const [w, a] of [[wd + 4, .22], [wd, 1]]) { lx.globalAlpha = a; lx.strokeStyle = g; lx.lineWidth = w; lx.beginPath(); lx.moveTo(A[0], A[1]); lx.lineTo(X, Y); lx.stroke(); } lx.globalAlpha = 1;
     if (q.from === 0 && n0 >= c) { lx.fillStyle = '#ff542e'; lx.strokeStyle = '#fff'; lx.lineWidth = 1.5; lx.beginPath(); lx.arc(A[0], A[1], 4 + 2 * q.v, 0, 7); lx.fill(); lx.stroke(); }
-    if (n0 >= c && A[0] > 0 && A[0] < W && A[1] > 60 && A[1] < H - 230) taken.push({q, d, x: A[0], y: A[1]});
+    if (n0 >= c && A[0] > 0 && A[0] < W && A[1] > 60 && A[1] < H - PH) taken.push({q, d, x: A[0], y: A[1]});
   }
   hotPts = taken;
   /* beschriftet werden nur die drei stärksten im Bild */
@@ -427,7 +482,7 @@ function labels(b, F) {
 const sim = () => S.mode === 'demo' || S.air.on; /* kein Kamerabild im Hintergrund */
 function draw() {
   size(); track(); airStep(); const F = focal(), b = overlay(); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, cg.width, cg.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-  if (mesh && b && count) { if (sim() && S.bare) ; else if (S.air.on) terrain(b, F, 2); else if (S.mode === 'demo') terrain(turn(S.raw, S.err.h, S.err.p), F, true); terrain(b, F, false); }
+  if (mesh && b && count) { if (sim() && S.view === 'bare') ; else if (sim()) { satStep(); terrain(S.air.on ? b : turn(S.raw, S.err.h, S.err.p), F, 2); } terrain(b, F, false); }
   labels(b, F);
 }
 function status() {
@@ -488,8 +543,8 @@ function track() {
   const f = S.fix; if (!f || f.alt == null) return; const dt = Math.min(3, (performance.now() - f.t) / 1000), q = {lat: f.lat + f.vn * dt / R0 / D, lon: f.lon + f.ve * dt / (R0 * Math.cos(f.lat * D)) / D, alt: f.alt + f.vz * dt};
   const n = S.now, k = n && Math.abs(n.lat - q.lat) < .003 && Math.abs(n.lon - q.lon) < .004 ? .12 : 1; S.now = n ? {lat: n.lat + (q.lat - n.lat) * k, lon: n.lon + (q.lon - n.lon) * k, alt: n.alt + (q.alt - n.alt) * (k === 1 ? 1 : .05)} : q;
 }
-function bareUI() { $('bare').hidden = !sim(); document.body.classList.toggle('sim', sim()); $('bare').textContent = S.bare ? 'Berge einblenden' : 'Berge ausblenden'; $('bare').setAttribute('aria-pressed', S.bare); }
-$('bare').onclick = () => { S.bare = !S.bare; bareUI(); };
+function bareUI() { $('view3').hidden = !sim(); document.body.classList.toggle('sim', sim()); $('view3').value = S.view; $('stick').hidden = $('lift').hidden = !S.air.on; $('cred').hidden = !sim() || S.view !== 'sat'; }
+$('view3').onchange = e => { S.view = e.target.value; bareUI(); };
 function begin(mode) { S.mode = mode; bareUI(); $('start').hidden = true; $('panel').hidden = false; $('fly').hidden = false; go(0, true); loop(); }
 /* iOS: Sensorabfrage nur direkt nach dem Tippen */
 let listening = false;
@@ -517,27 +572,48 @@ $('live').onclick = () => startLive(false); $('airstart').onclick = () => startL
 const altUI = () => { $('alt').value = S.air.alt; $('altO').textContent = Math.round(S.air.alt) + ' m'; };
 function airUI() {
   const a = S.air; $('fly').textContent = a.on ? (S.mode === 'demo' ? 'Zum Boden' : 'Kamera') : 'Aus der Luft'; $('air').hidden = !a.on; $('adj').hidden = a.on; tabs[1].textContent = a.on ? 'Flug' : 'Ausrichten';
-  bareUI(); $('video').style.visibility = a.on ? 'hidden' : ''; $('go').textContent = a.go ? 'Anhalten' : 'Losfliegen'; $('go').setAttribute('aria-pressed', a.go); const lv = S.mode === 'live'; $('home').textContent = lv ? (a.follow ? 'Folgt GPS' : 'GPS folgen') : 'Zum Standort'; $('home').setAttribute('aria-pressed', a.follow); altUI();
-  $('airHint').textContent = a.sens || S.mode === 'live' ? 'Handy neigen und drehen ändert den Blick. Ein Finger verschiebt, zwei Finger ändern die Höhe.' : 'Ein Finger dreht den Blick, zwei Finger ändern die Höhe.'; cur();
+  bareUI(); $('video').style.visibility = a.on ? 'hidden' : ''; $('go').textContent = a.go ? 'Anhalten' : 'Losfliegen'; $('go').setAttribute('aria-pressed', a.go); const lv = S.mode === 'live'; $('home').textContent = lv ? (a.follow ? 'Folgt GPS' : 'GPS folgen') : 'Zum Start'; $('home').setAttribute('aria-pressed', a.follow); altUI();
+  $('eyes').textContent = phone() ? 'Blick: Handy' : 'Blick: Finger';
+  $('airHint').textContent = (phone() ? 'Handy neigen und drehen ändert den Blick, ein Finger dreht zusätzlich.' : 'Ein Finger dreht den Blick.') + ' Knüppel: fliegen und lenken. Zwei Finger: heranziehen und verschieben.'; cur();
 }
-function airHome() { const a = S.air, h = S.home; a.follow = S.mode === 'live'; a.lat = h.lat; a.lon = h.lon; a.go = false; a.alt = Math.min(4000, h.ground + 700); airUI(); }
+function airHome() { const a = S.air, h = S.home; a.follow = S.mode === 'live'; a.lat = h.lat; a.lon = h.lon; a.go = false; a.turn = a.tilt = a.v = a.w = a.vl = 0; if (!phone()) S.look.p = -30; a.alt = Math.min(4000, h.ground + 700); airUI(); }
 function airOn() { S.home = {lat: mesh.lat, lon: mesh.lon, ground: mesh.ground}; S.air.on = true; S.air.t = 0; airHome(); }
 function airOff() {
-  const a = S.air; if (S.mode === 'demo') { if (a.sens) S.look = {h: courseOf(overlay()) / D, p: 0}; else S.look.p = Math.max(-10, S.look.p); a.sens = false; S.raw = fromLook(S.look.h, S.look.p); S.yaw = 0; }
+  const a = S.air; if (S.mode === 'demo') { S.look = {h: courseOf(overlay()) / D, p: phone() ? 0 : Math.max(-10, S.look.p)}; a.touch = false; a.sens = false; S.raw = fromLook(S.look.h, S.look.p); S.yaw = 0; }
   a.on = a.go = false; const at = S.mode === 'live' && S.fix || S.home; if (moved(at.lat, at.lon) > (S.flying ? 2500 : 50)) build(at.lat, at.lon, at.alt); else if (S.auto) restart(); airUI();
 }
 $('fly').onclick = async () => {
   if (S.air.on) { if (S.mode === 'live' && !$('video').srcObject) try { await camera(); } catch (e) { S.fault = camError(e); return; } airOff(); return; }
-  if (!mesh) return; const p = motion(); if (S.mode === 'demo') S.look.p = -30, S.raw = fromLook(S.look.h, -30); airOn(); await p;
+  const p = motion(); if (S.mode === 'demo') S.look.p = -30, S.raw = fromLook(S.look.h, -30); if (mesh) airOn(); else S.wantAir = true; await p;
 };
 $('go').onclick = () => { S.air.go = !S.air.go; if (S.air.go) S.air.follow = false; S.air.t = 0; airUI(); }; $('home').onclick = airHome; $('alt').oninput = e => { loose(); S.air.alt = +e.target.value; altUI(); };
 function loose() { if (S.air.follow) { S.air.follow = false; airUI(); } }
+$('eyes').onclick = async () => {
+  const a = S.air; if (phone()) { const b = overlay(); S.look = {h: courseOf(b) / D, p: pitchOf(b)}; a.touch = true; }
+  else { const h = S.look.h; a.touch = false; a.turn = a.tilt = 0; if (!a.sens && S.mode === 'demo') await motion(); if (phone() && S.raw) a.turn = wrap(h - courseOf(turn(S.raw, S.yaw, 0)) / D); } airUI();
+};
+/* Steuerknüppel: hoch und runter = vor und zurück, seitlich = Kurve */
+const stick = $('stick'), knob = stick.firstElementChild; let sid = null;
+const lean = e => { const r = stick.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 2 - 1, y = (e.clientY - r.top) / r.height * 2 - 1, l = Math.max(1, Math.hypot(x, y)), f = v => Math.abs(v) < .12 ? 0 : Math.sign(v) * ((Math.abs(v) - .12) / .88) ** 1.5; S.air.sx = f(x / l); S.air.sy = f(-y / l); knob.style.transform = `translate(${x / l * 40}px,${y / l * 40}px)`; };
+stick.addEventListener('pointerdown', e => { e.preventDefault(); sid = e.pointerId; try { stick.setPointerCapture(sid); } catch {} loose(); lean(e); });
+stick.addEventListener('pointermove', e => { if (e.pointerId === sid) lean(e); });
+for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) stick.addEventListener(t, e => { if (e.pointerId !== sid) return; sid = null; S.air.sx = S.air.sy = 0; knob.style.transform = ''; });
+document.querySelectorAll('[data-l]').forEach(b => { b.addEventListener('pointerdown', e => { e.preventDefault(); loose(); S.air.lift = +b.dataset.l; }); for (const t of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(t, () => { S.air.lift = 0; }); b.addEventListener('contextmenu', e => e.preventDefault()); b.onclick = e => { if (e.detail === 0) { loose(); S.air.alt += 50 * b.dataset.l; altUI(); } }; });
+$('fold').onclick = () => { const f = document.body.classList.toggle('slim'); $('fold').textContent = f ? '▴' : '▾'; $('fold').setAttribute('aria-expanded', !f); $('fold').setAttribute('aria-label', f ? 'Bedienfeld ausklappen' : 'Bedienfeld einklappen'); };
+let PH = 235; new ResizeObserver(() => { const h = $('panel').offsetHeight; if (h) { PH = h + 12; document.documentElement.style.setProperty('--ph', h + 'px'); } }).observe($('panel'));
 function airMove(e, n) { const a = S.air; a.lat += n / R0 / D; a.lon += e / (R0 * Math.cos(a.lat * D)) / D; }
 function airStep() {
   const a = S.air; if (S.wantAir && mesh && S.raw) { S.wantAir = false; airOn(); } if (!a.on || !mesh) return;
   const now = performance.now(), dt = a.t ? Math.min(.1, (now - a.t) / 1000) : 0; a.t = now;
   if (a.follow && S.now) { if (S.flying) { a.lat = S.now.lat; a.lon = S.now.lon; if (Math.abs(a.alt - S.now.alt) > 1) { a.alt = S.now.alt; if (now - (a.ui || 0) > 500) { a.ui = now; altUI(); } } } }
-  if (a.go && S.raw) { const h = courseOf(overlay()); airMove(Math.sin(h) * 50 * dt, Math.cos(h) * 50 * dt); }
+  if (S.raw && dt) {
+    /* je höher, desto schneller; weich anlaufen und auslaufen */
+    const q = eyeOff(), agl = Math.max(40, q[2] - ground(q[0], q[1])), top = Math.max(25, Math.min(400, agl * .22)), k = 1 - Math.exp(-dt * 5);
+    a.v += ((a.go ? Math.max(20, top * .35) : 0) + a.sy * top - a.v) * k; a.w += (a.sx * 55 - a.w) * k; a.vl += (a.lift * Math.max(12, Math.min(250, agl * .35)) - a.vl) * k;
+    if (Math.abs(a.w) > .05) { if (phone()) a.turn = wrap(a.turn + a.w * dt); else S.look.h = wrap(S.look.h + a.w * dt); }
+    if (Math.abs(a.v) > .1) { const h = courseOf(overlay()); airMove(Math.sin(h) * a.v * dt, Math.cos(h) * a.v * dt); }
+    if (Math.abs(a.vl) > .1) { a.alt = Math.min(6000, a.alt + a.vl * dt); altUI(); }
+  }
   const o = eyeOff(), min = ground(o[0], o[1]) + mesh.eye + (a.follow && S.flying ? 3 : 40); if (a.alt < min) { a.alt = min; altUI(); }
   /* weit geflogen: Gelände um die neue Stelle laden */
   if (!building && Math.hypot(o[0], o[1]) > 4000 && now - (a.tried || 0) > 4000 && now > (S.retry || 0)) { a.tried = now; build(a.lat, a.lon, null); }
@@ -548,10 +624,11 @@ document.querySelectorAll('[data-demo]').forEach(b => b.onclick = () => {
 });
 
 /* ---------- Bedienung ---------- */
-const cards = $('cards'), tabs = [...document.querySelectorAll('nav button')];
+const cards = $('cards'), tabs = [...document.querySelectorAll('nav button:not(#fold)')];
 const go = (i, now) => cards.scrollTo({left: i * cards.clientWidth, behavior: now || matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth'});
 const cur = () => { const i = Math.round(cards.scrollLeft / (cards.clientWidth || 1)); tabs.forEach((b, j) => b.setAttribute('aria-current', i === j)); S.align = i === 1 && !S.air.on; };
 tabs.forEach((b, i) => b.onclick = () => go(i)); cards.addEventListener('scroll', cur, {passive: true}); cur();
+tabs.forEach(b => b.addEventListener('click', () => { if (document.body.classList.contains('slim')) $('fold').click(); }));
 const fovUI = () => { $('fov').value = S.fov; $('fovO').textContent = Math.round(S.fov) + '°'; };
 const nudge = (y, p) => { S.yaw = wrap(S.yaw + y); S.pitch = Math.max(-15, Math.min(15, S.pitch + p)); S.aligned = true; if (S.mode === 'live') save(); };
 for (const [id, k] of [['cT', 't'], ['cS', 's'], ['cR', 'hot'], ['cP', 'peaks'], ['cD', 'relief'], ['cH', 'iso']]) $(id).onchange = e => { S[k] = e.target.checked; layers(); };
@@ -570,18 +647,20 @@ function manual() { S.auto = false; autoUI(); }
 function restart() { frames.length = 0; streak = 0; last3 = null; S.locked = false; S.pitch = 0; S.note = ''; autoUI(); }
 $('auto').onclick = () => { S.auto = true; if (S.cy != null) S.yaw = wrap(S.cy + S.bias); restart(); };
 $('reset').onclick = () => { manual(); S.aligned = false; S.seeded = false; S.pitch = 0; if (S.mode === 'demo') S.yaw = 0; else save(); };
+/* Zwei Finger: Aufziehen fliegt auf die Bildmitte zu, Verschieben zieht den Boden mit */
+let pmid = [0, 0];
+function glide(z, dx, dy) {
+  loose(); const a = S.air, b = overlay(), F = focal(), q = eyeOff(), agl = Math.max(40, q[2] - ground(q[0], q[1])), v = Math.max(.3, -b.f[2]), far = Math.min(7000, agl / v), h = courseOf(b), sn = Math.sin(h), cs = Math.cos(h), m = far / F;
+  airMove((-cs * dx + sn * dy / v) * m, (sn * dx + cs * dy / v) * m); const g = far * (1 - 1 / z), f = b.f[2] > -.15 ? [sn, cs, -.3] : b.f; airMove(f[0] * g, f[1] * g); a.alt = Math.max(100, Math.min(6000, a.alt + f[2] * g)); altUI();
+}
 const pts = new Map(), view = $('view'); let pinch = 0;
 view.addEventListener('pointerdown', e => { pts.set(e.pointerId, [e.clientX, e.clientY]); try { view.setPointerCapture(e.pointerId); } catch {} pinch = 0; });
 view.addEventListener('pointermove', e => {
   const o = pts.get(e.pointerId); if (!o || !S.mode) return; const dx = e.clientX - o[0], dy = e.clientY - o[1]; pts.set(e.pointerId, [e.clientX, e.clientY]);
-  if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch && S.air.on) { loose(); S.air.alt = Math.max(100, Math.min(6000, S.air.alt * pinch / d)); altUI(); } else if (pinch && S.align) { S.fov = Math.max(55, Math.min(90, 2 * Math.atan(Math.tan(S.fov * D / 2) * pinch / d) / D)); fovUI(); if (S.mode === 'live') save(); } pinch = d; return; }
+  if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (S.air.on) { const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; if (pinch) glide(d / pinch, mid[0] - pmid[0], mid[1] - pmid[1]); pmid = mid; } else if (pinch && S.align) { S.fov = Math.max(55, Math.min(90, 2 * Math.atan(Math.tan(S.fov * D / 2) * pinch / d) / D)); fovUI(); if (S.mode === 'live') save(); } pinch = d; return; }
   const F = focal(), y = -Math.atan(dx / F) / D, p = Math.atan(dy / F) / D;
-  if (S.air.on && (S.air.sens || S.mode === 'live')) {
-    /* der Boden folgt dem Finger */
-    loose();
-    const b = overlay(), q = eyeOff(), v = Math.max(.35, -b.f[2]), m = Math.min(8000, Math.max(40, q[2] - ground(q[0], q[1])) / v) / F, h = courseOf(b), sn = Math.sin(h), cs = Math.cos(h);
-    airMove((-cs * dx + sn * dy / v) * m, (sn * dx + cs * dy / v) * m); return; }
-  if (S.align) { manual(); nudge(y, p); } else if (S.mode === 'demo') { S.look.h += y; S.look.p = Math.max(S.air.on ? -89 : -40, Math.min(40, S.look.p + p)); S.raw = fromLook(S.look.h, S.look.p); }
+  if (S.air.on) { if (phone()) { S.air.turn = wrap(S.air.turn + y); S.air.tilt = Math.max(-70, Math.min(70, S.air.tilt + p)); } else { S.look.h = wrap(S.look.h + y); S.look.p = Math.max(-89, Math.min(40, S.look.p + p)); } return; }
+  if (S.align) { manual(); nudge(y, p); } else if (S.mode === 'demo') { S.look.h += y; S.look.p = Math.max(-40, Math.min(40, S.look.p + p)); S.raw = fromLook(S.look.h, S.look.p); }
 });
 for (const t of ['pointerup', 'pointercancel']) view.addEventListener(t, e => { pts.delete(e.pointerId); pinch = 0; });
 
@@ -694,7 +773,7 @@ setInterval(auto, 350); autoUI();
 /* ---------- Aufnahme ---------- */
 function values() {
   const b = overlay(), r = (v, n = 1) => v == null ? null : +(+v).toFixed(n), g = S.gps;
-  return {v: 6, zeit: new Date().toISOString(), modus: S.mode, luft: S.air.on ? [r(S.air.lat, 5), r(S.air.lon, 5), r(S.air.alt, 0)] : null, fliegt: S.flying, tempo: r(S.fix?.v), steigen: r(S.fix?.vz), hoeheKorr: r(S.corr), hotspots: hot.length, abweichung: r(S.bias), ausgerichtet: S.aligned, lat: r(mesh?.lat, 5), lon: r(mesh?.lon, 5), gpsGenau: r(g?.accuracy), gpsHoehe: r(g?.altitude), gelaende: r(mesh?.ground), auge: r(mesh?.eye), missweisung: r(mesh?.decl, 2),
+  return {v: 6, zeit: new Date().toISOString(), modus: S.mode, luft: S.air.on ? [r(S.air.lat, 5), r(S.air.lon, 5), r(S.air.alt, 0)] : null, fliegt: S.flying, untergrund: S.view, bildFehler: picBad, tempo: r(S.fix?.v), steigen: r(S.fix?.vz), hoeheKorr: r(S.corr), hotspots: hot.length, abweichung: r(S.bias), ausgerichtet: S.aligned, lat: r(mesh?.lat, 5), lon: r(mesh?.lon, 5), gpsGenau: r(g?.accuracy), gpsHoehe: r(g?.altitude), gelaende: r(mesh?.ground), auge: r(mesh?.eye), missweisung: r(mesh?.decl, 2),
     alpha: r(S.sens?.a), beta: r(S.sens?.b), gamma: r(S.sens?.g), schirm: S.sens?.scr ?? null, absolut: S.sens?.abs ?? null, kompass: r(S.wch), kompassGenau: r(S.wacc), roh: S.raw && r(headOf(S.raw)), richtung: b && r(headOf(b), 2), neigung: b && r(pitchOf(b), 2), versatz: r(S.yaw, 2), versatzNeigung: r(S.pitch, 2), bildwinkel: r(S.fov), automatik: S.auto ? (S.locked ? 'fest' : 'sucht') : 'aus', kompassVersatz: r(S.cy, 2), treffer: S.result ? [r(S.result.sum, 2), r(S.result.second, 2), S.result.n] : null, video: [$('video').videoWidth, $('video').videoHeight], ansicht: [W, H, dpr], fehlend: lost};
 }
 $('shot').onclick = async () => {
@@ -712,7 +791,7 @@ $('shot').onclick = async () => {
 };
 if (!gl) { $('startMsg').textContent = 'Dieser Browser kann kein WebGL 2.'; document.querySelectorAll('#start button').forEach(b => b.disabled = true); }
 else { initGL(); cg.addEventListener('webglcontextlost', e => { e.preventDefault(); S.fault = 'Grafik wurde beendet. Bitte Seite neu laden.'; }); }
-window.thermikthorsten = {S, frames, restart, match, frame, fromSensor, turn, declination, get mesh() { return mesh; }, get peaks() { return peaks; }, get hot() { return hot; }, eyeOff, ground, focal, overlay, draw, headOf, pitchOf};
+window.thermikthorsten = {S, frames, restart, pics, match, frame, fromSensor, turn, declination, get mesh() { return mesh; }, get peaks() { return peaks; }, get hot() { return hot; }, eyeOff, ground, focal, overlay, draw, headOf, pitchOf};
 }
 </script>
 </body>
