@@ -12,7 +12,8 @@ html,body{height:100%;margin:0;overflow:hidden;background:#0e1a23;color:#fff;fon
 video,#gl,#lab{position:absolute;inset:0;width:100%;height:100%;display:block}
 video{object-fit:cover}
 #gl,#lab{pointer-events:none}
-#top{position:fixed;top:calc(8px + env(safe-area-inset-top));left:12px;right:12px;pointer-events:none;display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+#menu{position:fixed;left:12px;top:calc(8px + env(safe-area-inset-top));z-index:2;background:#0e1a23e6;font-weight:600;min-height:44px}
+#top{position:fixed;top:calc(60px + env(safe-area-inset-top));left:12px;right:12px;pointer-events:none;display:flex;flex-direction:column;align-items:flex-start;gap:6px}
 #top div{background:#0e1a23d9;border-radius:8px;padding:6px 10px;font-size:14px}
 #head{font-weight:600;font-variant-numeric:tabular-nums}
 #top div:empty{display:none}
@@ -26,7 +27,8 @@ video{object-fit:cover}
 nav #fold{flex:0 0 46px;font-size:18px}
 .slim #cards{height:0}
 #info{margin-top:8px}
-.sim #info{max-width:calc(100% - 150px)}
+.sim #top div{max-width:calc(100% - 134px)}
+.sim #info{margin-top:0}
 #panel{position:fixed;left:0;right:0;bottom:0;background:#0e1a23fa;padding-bottom:env(safe-area-inset-bottom)}
 nav{display:flex;border-bottom:1px solid #334450}
 nav button{flex:1;border:0;background:none;color:#b4c4cf;min-height:46px;font:inherit;font-size:15px;padding:0;border-bottom:3px solid transparent}
@@ -52,7 +54,8 @@ small{font-size:13px;color:#b4c4cf;display:block}
 a{color:#9bd3ff}
 #start{position:fixed;inset:0;background:#0e1a23;overflow-y:auto;display:flex}
 #start>div{margin:auto;max-width:440px;padding:calc(20px + env(safe-area-inset-top)) 20px calc(20px + env(safe-area-inset-bottom))}
-h1{font-size:clamp(30px,9.8vw,48px);line-height:1.05;margin:0 0 32px;text-align:center}
+h1{font-size:clamp(30px,9.8vw,48px);line-height:1.05;margin:0 0 10px;text-align:center}
+#ver{text-align:center;font-size:18px;font-weight:600;color:#ffd23f;margin:0 0 28px}
 h2{font-size:15px;font-weight:600;color:#b4c4cf;margin:20px 0 8px}
 .sims{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
 #start button{display:block;width:100%;min-height:52px;margin:0 0 10px;font-size:17px}
@@ -61,6 +64,7 @@ h2{font-size:15px;font-weight:600;color:#b4c4cf;margin:20px 0 8px}
 </head>
 <body>
 <div id="view"><video id="video" playsinline muted autoplay></video><canvas id="gl"></canvas><canvas id="lab"></canvas></div>
+<button id="menu" class="b" hidden>‹ Menü</button>
 <button id="fly" class="b" hidden>Aus der Luft</button>
 <select id="view3" aria-label="Untergrund" hidden><option value="sat">Satellit</option><option value="relief">Relief</option><option value="bare">Nur Overlay</option></select>
 <div id="stick" role="application" aria-label="Steuerknüppel: vor, zurück und Kurven" hidden><i></i></div>
@@ -100,6 +104,7 @@ h2{font-size:15px;font-weight:600;color:#b4c4cf;margin:20px 0 8px}
 </div>
 <div id="start"><div>
 <h1>ThermikThorsten</h1>
+<p id="ver"></p>
 <button class="b p" id="live">Mit Kamera starten</button>
 <button class="b" id="airstart">Aus der Luft starten</button>
 <h2>Simulation</h2>
@@ -108,10 +113,13 @@ h2{font-size:15px;font-weight:600;color:#b4c4cf;margin:20px 0 8px}
 </div></div>
 <script>
 {
+/* bei jeder Änderung hochzählen */
+const VERSION = 11, STAND = '26.12.2026';
 const $ = id => document.getElementById(id), D = Math.PI / 180, R0 = 6371000;
-const S = {mode: null, name: '', eye: null, gps: null, yaw: 0, pitch: 0, fov: 70, cy: null, bias: 0, flying: false, fix: null, now: null, corr: 0, air: {touch: false, turn: 0, tilt: 0, sx: 0, sy: 0, v: 0, w: 0, lift: 0, vl: 0, follow: false, on: false, lat: 0, lon: 0, alt: 0, go: false, sens: false, t: 0}, aligned: false, wch: null, wacc: null, raw: null, sens: null,
+const S = {ses: 0, cap: 2, mode: null, name: '', eye: null, gps: null, yaw: 0, pitch: 0, fov: 70, cy: null, bias: 0, flying: false, fix: null, now: null, corr: 0, air: {touch: false, turn: 0, tilt: 0, sx: 0, sy: 0, v: 0, w: 0, lift: 0, vl: 0, follow: false, on: false, lat: 0, lon: 0, alt: 0, go: false, sens: false, t: 0}, aligned: false, wch: null, wacc: null, raw: null, sens: null,
   look: {h: 0, p: -2}, err: {h: 0, p: 0}, t: true, s: false, view: 'sat', hot: true, peaks: true, relief: true, iso: true, op: .5, align: false, auto: true, locked: false, note: '', rate: 0};
 try { const o = JSON.parse(localStorage.getItem('thermikthorsten-4') || '{}'); if (o.fov >= 55 && o.fov <= 90) S.fov = o.fov; if (Math.abs(o.bias) <= 12) S.bias = o.bias; if (Math.abs(o.corr) <= 80) S.corr = o.corr; } catch {}
+$('ver').textContent = `Version ${VERSION}, ${STAND}`;
 const save = () => { try { localStorage.setItem('thermikthorsten-4', JSON.stringify({fov: S.fov, bias: S.bias, corr: S.corr})); } catch {} };
 const info = t => { if ($('info').textContent !== t) $('info').textContent = t; };
 const wrap = d => ((d + 180) % 360 + 360) % 360 - 180;
@@ -212,9 +220,10 @@ const AZ = 1440, rings = [.5, 3]; while (rings[rings.length - 1] < 40000) { cons
 const NR = rings.length, dropOf = r => r * r * .87 / (2 * R0);
 let mesh = null, building = false;
 async function build(lat, lon, alt) {
-  if (building) return; building = true;
+  if (building) return; building = true; const ses = S.ses;
   try {
     const l0 = lost, [close, near, far] = await Promise.all([dem(lat, lon, 14, 2), dem(lat, lon, 12, 8.5), dem(lat, lon, 10, 41)]);
+    if (ses !== S.ses) return;
     if (mesh && lost > l0) throw new Error('offline');
     const X0 = mx(lon), Y0 = my(lat), mid = (X, Y, r) => { const f = far(X, Y); if (r > 8000) return f; const n = near(X, Y); if (!(n > -1e4)) return f; const w = Math.max(0, (r - 7000) / 1000); return f > -1e4 ? n * (1 - w) + f * w : n; };
     const at = (X, Y, r) => { const m = mid(X, Y, r); if (r > 2000) return Math.max(0, m); const c = close(X, Y), w = Math.max(0, (r - 1500) / 500); return Math.max(0, c > -1e4 ? (m > -1e4 ? c * (1 - w) + m * w : c) : m); };
@@ -222,7 +231,7 @@ async function build(lat, lon, alt) {
     if (!(g > -1e4)) throw new Error('Höhendaten konnten nicht geladen werden. Netz prüfen.');
     const eye = alt != null && alt > g + 40 ? alt : g + 1.8, pos = new Float32Array(AZ * NR * 7), alts = [], sky = new Float32Array(AZ * NR), hor = new Float32Array(AZ), hd = new Float32Array(AZ), sl = Math.sin(lat * D), cl = Math.cos(lat * D);
     for (let a = 0; a < AZ; a++) {
-      if (a % 40 === 0) await breathe(); const A = a / AZ * 2 * Math.PI, sa = Math.sin(A), ca = Math.cos(A); let top = -9;
+      if (a % 40 === 0) { await breathe(); if (ses !== S.ses) return; } const A = a / AZ * 2 * Math.PI, sa = Math.sin(A), ca = Math.cos(A); let top = -9;
       for (let i = 0; i < NR; i++) {
         const r = rings[i], q = r / R0, la = Math.asin(sl * Math.cos(q) + cl * Math.sin(q) * ca), lo = lon + Math.atan2(sa * Math.sin(q) * cl, Math.cos(q) - sl * Math.sin(la)) / D;
         const X = mx(lo), Y = my(la / D); let h = at(X, Y, r); if (!(h > -1e4)) h = 0;
@@ -240,11 +249,12 @@ async function build(lat, lon, alt) {
     alts.sort((a, b) => a - b); const lo = alts[alts.length * .05 | 0] || 0, hi = Math.max(lo + 150, alts[alts.length * .97 | 0] || 0);
     mesh = {lo, hi, lat, lon, eye, ground: g, X0, Y0, pos, sky, hor, hd, decl: declination(lat, lon), missing: lost - l0};
     mesh.tops = findTops(mesh); mesh.edges = findEdges(mesh); upload(); layers(); names(); if (S.locked) frames.length = 0; else restart();
-  } catch (e) { if (!mesh) S.fault = e.message || String(e); else S.retry = performance.now() + 20000; } finally { building = false; }
+  } catch (e) { if (ses === S.ses) { if (!mesh) S.fault = e.message || String(e); else S.retry = performance.now() + 20000; } } finally { if (ses === S.ses) building = false; while (cache.size > 260) cache.delete(cache.keys().next().value); }
 }
 const mosaic = {t: null, s: null};
 async function layer(id, name) {
   const m = mesh; if (!m || mosaic[id] && mosaic[id].m === m) return;
+  if (mosaic[id] && mosaic[id].tex) gl.deleteTexture(mosaic[id].tex);
   const s = span(m.lat, m.lon, 11, 20), cv = document.createElement('canvas'); cv.width = (s.x1 - s.x0 + 1) * 256; cv.height = (s.y1 - s.y0 + 1) * 256;
   const x = cv.getContext('2d'), o = mosaic[id] = {m, cv, tex: null, dirty: true, left: (s.x1 - s.x0 + 1) * (s.y1 - s.y0 + 1), off: [(m.X0 * s.n - s.x0) * 256 / cv.width, (m.Y0 * s.n - s.y0) * 256 / cv.height], sc: [s.n / 4096 * 256 / cv.width, s.n / 4096 * 256 / cv.height]};
   const src = encodeURIComponent(location.hostname || 'localhost');
@@ -284,7 +294,7 @@ function satStep() {
     const l = pics[i] || (pics[i] = {cur: null, next: null}); if (!w) { drop(l.cur); drop(l.next); l.cur = l.next = null; return; }
     const off = o => !o || o.url !== w[2] || Math.hypot((lat - o.lat) * 111, (lon - o.lon) * 111 * Math.cos(lat * D)) > w[1] * .4;
     if (l.next && !l.next.dead && l.next.left <= 0) { drop(l.cur); l.cur = l.next; l.next = null; }
-    if (off(l.cur) && off(l.next)) { drop(l.next); const o = picSet(lat, lon, w[0], w[1], w[2], w[3]); if (l.cur) l.next = o; else l.cur = o; }
+    if (off(l.cur) && off(l.next) && !(l.cur && Math.abs(a.v) > [1e9, 1e9, 350, 150][i])) { drop(l.next); const o = picSet(lat, lon, w[0], w[1], w[2], w[3]); if (l.cur) l.next = o; else l.cur = o; }
   });
   pumpPics(); const t = 'Bilder: <a href="https://cloudless.eox.at" target="_blank" rel="noopener">EOxCloudless</a>, Copernicus 2020' + (r === AUT ? ', <a href="https://basemap.at" target="_blank" rel="noopener">basemap.at</a>' : r === SUI ? ', © swisstopo' : ''); if (satStep.t !== t) $('cred').innerHTML = satStep.t = t;
 }
@@ -292,14 +302,15 @@ function satStep() {
 /* ---------- Gipfelnamen ---------- */
 let peaks = [], peakNote = '', peakKey = '';
 async function names() {
-  const m = mesh, key = m.lat.toFixed(2) + ',' + m.lon.toFixed(2);
+  const ses = S.ses, m = mesh, key = m.lat.toFixed(2) + ',' + m.lon.toFixed(2);
   if (peakKey !== key) {
     peakKey = key; peakNote = 'Gipfelnamen werden geladen';
     try {
       const r = await fetch('https://overpass-api.de/api/interpreter?data=' + encodeURIComponent(`[out:json][timeout:25];node["natural"~"^(peak|volcano)$"]["name"](around:25000,${key});out 3000;`));
       if (!r.ok) throw 0;
-      peaks = (await r.json()).elements.map(e => ({name: e.tags.name, lat: e.lat, lon: e.lon})); peakNote = peaks.length + ' Gipfel im Umkreis';
-    } catch { peakNote = 'Gipfelnamen nicht geladen'; peakKey = ''; peaks = []; }
+      const js = await r.json(); if (ses !== S.ses) return;
+      peaks = js.elements.map(e => ({name: e.tags.name, lat: e.lat, lon: e.lon})); peakNote = peaks.length + ' Gipfel im Umkreis';
+    } catch { if (ses !== S.ses) return; peakNote = 'Gipfelnamen nicht geladen'; peakKey = ''; peaks = []; }
   }
   for (const p of peaks) {
     const a = mesh.lat * D, b = p.lat * D, dl = (p.lon - mesh.lon) * D, h = Math.sin((b - a) / 2) ** 2 + Math.cos(a) * Math.cos(b) * Math.sin(dl / 2) ** 2;
@@ -375,7 +386,7 @@ if(w==0&&d(p+ivec2(0,1))>a*1.14+120.)m=3.;m=min(1.,m/3.)*k;o=vec4(m)+o*(1.-m);}`
 function upload() { gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.bufferData(gl.ARRAY_BUFFER, mesh.pos, gl.STATIC_DRAW); count = AZ * (NR - 1) * 6; }
 let W = 0, H = 0, dpr = 1;
 function size(force) {
-  const q = Math.min(2, devicePixelRatio || 1); if (!force && W === innerWidth && H === innerHeight && q === dpr) return;
+  const q = Math.min(sim() ? S.cap : 2, devicePixelRatio || 1); if (!force && W === innerWidth && H === innerHeight && q === dpr) return;
   W = innerWidth; H = innerHeight; dpr = q; for (const c of [cg, lab]) { c.width = Math.round(W * q); c.height = Math.round(H * q); }
   for (const t of [tc, td]) { gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, cg.width, cg.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); }
   gl.bindRenderbuffer(gl.RENDERBUFFER, depth); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, cg.width, cg.height);
@@ -501,7 +512,12 @@ function status() {
   $('stat').textContent = mesh ? `${S.name || 'Standort'}: Gelände ${Math.round(mesh.ground)} m, Auge ${Math.round(mesh.eye)} m. Missweisung ${mesh.decl.toFixed(1)}°. ${peakNote}.${lost ? ' ' + lost + ' Kacheln fehlen.' : ''}` : '';
 }
 let tick = 0;
-function loop() { if (document.visibilityState === 'visible') { try { draw(); if (tick++ % 10 === 0) status(); } catch (e) { info('Fehler: ' + e.message); } } requestAnimationFrame(loop); }
+let raf = 0, lastT = 0, slow = 0;
+function loop(t) {
+  if (!S.mode) return; raf = requestAnimationFrame(loop); if (document.visibilityState !== 'visible') { lastT = 0; return; }
+  if (sim() && t && lastT && !building) { const d = t - lastT; slow = Math.max(0, slow + (d > 30 && d < 400 ? 1 : -1)); if (slow > 45 && (S.cap || 2) > 1) { S.cap = (S.cap || 2) > 1.5 ? 1.4 : 1; slow = 0; } } lastT = t || 0;
+  try { draw(); if (tick++ % 10 === 0) status(); } catch (e) { info('Fehler: ' + e.message); }
+}
 
 /* ---------- Sensoren ---------- */
 let abs = false;
@@ -545,7 +561,7 @@ function track() {
 }
 function bareUI() { $('view3').hidden = !sim(); document.body.classList.toggle('sim', sim()); $('view3').value = S.view; $('stick').hidden = $('lift').hidden = !S.air.on; $('cred').hidden = !sim() || S.view !== 'sat'; }
 $('view3').onchange = e => { S.view = e.target.value; bareUI(); };
-function begin(mode) { S.mode = mode; bareUI(); $('start').hidden = true; $('panel').hidden = false; $('fly').hidden = false; go(0, true); loop(); }
+function begin(mode) { S.mode = mode; bareUI(); $('start').hidden = true; $('panel').hidden = false; $('fly').hidden = $('menu').hidden = false; airUI(); go(0, true); cancelAnimationFrame(raf); lastT = 0; loop(); }
 /* iOS: Sensorabfrage nur direkt nach dem Tippen */
 let listening = false;
 async function motion() {
@@ -553,18 +569,31 @@ async function motion() {
   if (!listening) { listening = true; addEventListener('deviceorientationabsolute', onOri); addEventListener('deviceorientation', onOri); } return true;
 }
 async function camera() {
-  const st = await navigator.mediaDevices.getUserMedia({audio: false, video: {facingMode: {ideal: 'environment'}, width: {ideal: 1920}, height: {ideal: 1080}}});
+  const ses = S.ses, st = await navigator.mediaDevices.getUserMedia({audio: false, video: {facingMode: {ideal: 'environment'}, width: {ideal: 1920}, height: {ideal: 1080}}});
+  if (ses !== S.ses) { st.getTracks().forEach(t => t.stop()); return; }
   $('video').srcObject = st; $('video').play().catch(() => {});
 }
 const camError = e => e.name === 'NotAllowedError' ? 'Kamera nicht erlaubt. Bitte in den Browser-Einstellungen freigeben.' : 'Kamera startet nicht: ' + e.message;
+let watch = null, awake = null; const startText = $('startMsg').textContent;
+/* Alles anhalten und zurück zur Startseite; Berechtigungen und geladene Karten bleiben erhalten */
+function toMenu() {
+  S.ses++; S.mode = null; cancelAnimationFrame(raf); building = false;
+  const v = $('video'); if (v.srcObject) v.srcObject.getTracks().forEach(t => t.stop()); v.srcObject = null; if (watch != null) navigator.geolocation.clearWatch(watch); watch = null; if (awake) awake.release().catch(() => {}); awake = null;
+  pics.forEach(p => { if (p) { drop(p.cur); drop(p.next); } }); pics.fill(null); pq.length = 0;
+  mesh = null; hot = []; hotKey = null; hotPts = []; peaks = []; peakKey = ''; peakNote = ''; count = 0;
+  Object.assign(S.air, {on: false, follow: false, go: false, sens: false, touch: false, turn: 0, tilt: 0, sx: 0, sy: 0, v: 0, w: 0, lift: 0, vl: 0, t: 0, tried: 0});
+  Object.assign(S, {name: '', raw: null, sens: null, last: null, at: 0, rate: 0, wch: null, wacc: null, cy: null, lockCy: null, yaw: 0, pitch: 0, gps: null, fix: null, now: null, flying: false, home: null, wantAir: false, fault: null, retry: 0, result: null, aligned: false, auto: true}); abs = false; restart();
+  $('head').textContent = $('info').textContent = ''; $('startMsg').textContent = startText; for (const k of ['panel', 'fly', 'menu', 'view3', 'stick', 'lift', 'cred']) $(k).hidden = true; $('start').hidden = false; $('start').scrollTop = 0;
+}
+$('menu').onclick = toMenu;
 async function startLive(air) {
   const m = $('startMsg');
   if (!isSecureContext || !navigator.mediaDevices) { m.textContent = 'Kamera und Sensoren brauchen eine https-Adresse.'; return; }
   if (!await motion()) { m.textContent = 'Ohne Bewegungssensor geht es nicht. Lade die Seite neu und tippe auf Erlauben.'; return; }
   if (!air) try { await camera(); } catch (e) { m.textContent = camError(e); return; }
   begin('live'); S.wantAir = air;
-  navigator.geolocation.watchPosition(onPos, e => { if (!S.gps) S.fault = e.code === 1 ? 'Standort nicht erlaubt. Bitte freigeben und neu laden.' : 'Kein GPS-Signal.'; }, {enableHighAccuracy: true, maximumAge: 2000, timeout: 30000});
-  if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {});
+  watch = navigator.geolocation.watchPosition(onPos, e => { if (!S.gps) S.fault = e.code === 1 ? 'Standort nicht erlaubt. Bitte freigeben und neu laden.' : 'Kein GPS-Signal.'; }, {enableHighAccuracy: true, maximumAge: 2000, timeout: 30000});
+  if (navigator.wakeLock) navigator.wakeLock.request('screen').then(l => { if (S.mode) awake = l; else l.release(); }).catch(() => {});
 }
 $('live').onclick = () => startLive(false); $('airstart').onclick = () => startLive(true);
 
@@ -594,7 +623,7 @@ $('eyes').onclick = async () => {
 };
 /* Steuerknüppel: hoch und runter = vor und zurück, seitlich = Kurve */
 const stick = $('stick'), knob = stick.firstElementChild; let sid = null;
-const lean = e => { const r = stick.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 2 - 1, y = (e.clientY - r.top) / r.height * 2 - 1, l = Math.max(1, Math.hypot(x, y)), f = v => Math.abs(v) < .12 ? 0 : Math.sign(v) * ((Math.abs(v) - .12) / .88) ** 1.5; S.air.sx = f(x / l); S.air.sy = f(-y / l); knob.style.transform = `translate(${x / l * 40}px,${y / l * 40}px)`; };
+const lean = e => { const r = stick.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 2 - 1, y = (e.clientY - r.top) / r.height * 2 - 1, l = Math.max(1, Math.hypot(x, y)), f = (v, p) => Math.abs(v) < .07 ? 0 : Math.sign(v) * ((Math.abs(v) - .07) / .93) ** p; S.air.sx = f(x / l, 1.3); S.air.sy = f(-y / l, 1.1); knob.style.transform = `translate(${x / l * 40}px,${y / l * 40}px)`; };
 stick.addEventListener('pointerdown', e => { e.preventDefault(); sid = e.pointerId; try { stick.setPointerCapture(sid); } catch {} loose(); lean(e); });
 stick.addEventListener('pointermove', e => { if (e.pointerId === sid) lean(e); });
 for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) stick.addEventListener(t, e => { if (e.pointerId !== sid) return; sid = null; S.air.sx = S.air.sy = 0; knob.style.transform = ''; });
@@ -604,12 +633,12 @@ let PH = 235; new ResizeObserver(() => { const h = $('panel').offsetHeight; if (
 function airMove(e, n) { const a = S.air; a.lat += n / R0 / D; a.lon += e / (R0 * Math.cos(a.lat * D)) / D; }
 function airStep() {
   const a = S.air; if (S.wantAir && mesh && S.raw) { S.wantAir = false; airOn(); } if (!a.on || !mesh) return;
-  const now = performance.now(), dt = a.t ? Math.min(.1, (now - a.t) / 1000) : 0; a.t = now;
+  const now = performance.now(), dt = a.t ? Math.min(.25, (now - a.t) / 1000) : 0; a.t = now;
   if (a.follow && S.now) { if (S.flying) { a.lat = S.now.lat; a.lon = S.now.lon; if (Math.abs(a.alt - S.now.alt) > 1) { a.alt = S.now.alt; if (now - (a.ui || 0) > 500) { a.ui = now; altUI(); } } } }
   if (S.raw && dt) {
     /* je höher, desto schneller; weich anlaufen und auslaufen */
-    const q = eyeOff(), agl = Math.max(40, q[2] - ground(q[0], q[1])), top = Math.max(25, Math.min(400, agl * .22)), k = 1 - Math.exp(-dt * 5);
-    a.v += ((a.go ? Math.max(20, top * .35) : 0) + a.sy * top - a.v) * k; a.w += (a.sx * 55 - a.w) * k; a.vl += (a.lift * Math.max(12, Math.min(250, agl * .35)) - a.vl) * k;
+    const q = eyeOff(), agl = Math.max(40, q[2] - ground(q[0], q[1])), top = Math.max(60, Math.min(900, agl * .6)), k = 1 - Math.exp(-dt * 14);
+    a.v += ((a.go ? Math.max(20, top * .15) : 0) + a.sy * top - a.v) * k; a.w += (a.sx * 95 - a.w) * k; a.vl += (a.lift * Math.max(50, Math.min(900, agl * .9)) - a.vl) * k;
     if (Math.abs(a.w) > .05) { if (phone()) a.turn = wrap(a.turn + a.w * dt); else S.look.h = wrap(S.look.h + a.w * dt); }
     if (Math.abs(a.v) > .1) { const h = courseOf(overlay()); airMove(Math.sin(h) * a.v * dt, Math.cos(h) * a.v * dt); }
     if (Math.abs(a.vl) > .1) { a.alt = Math.min(6000, a.alt + a.vl * dt); altUI(); }
@@ -773,7 +802,7 @@ setInterval(auto, 350); autoUI();
 /* ---------- Aufnahme ---------- */
 function values() {
   const b = overlay(), r = (v, n = 1) => v == null ? null : +(+v).toFixed(n), g = S.gps;
-  return {v: 6, zeit: new Date().toISOString(), modus: S.mode, luft: S.air.on ? [r(S.air.lat, 5), r(S.air.lon, 5), r(S.air.alt, 0)] : null, fliegt: S.flying, untergrund: S.view, bildFehler: picBad, tempo: r(S.fix?.v), steigen: r(S.fix?.vz), hoeheKorr: r(S.corr), hotspots: hot.length, abweichung: r(S.bias), ausgerichtet: S.aligned, lat: r(mesh?.lat, 5), lon: r(mesh?.lon, 5), gpsGenau: r(g?.accuracy), gpsHoehe: r(g?.altitude), gelaende: r(mesh?.ground), auge: r(mesh?.eye), missweisung: r(mesh?.decl, 2),
+  return {v: VERSION, zeit: new Date().toISOString(), modus: S.mode, luft: S.air.on ? [r(S.air.lat, 5), r(S.air.lon, 5), r(S.air.alt, 0)] : null, fliegt: S.flying, untergrund: S.view, bildFehler: picBad, tempo: r(S.fix?.v), steigen: r(S.fix?.vz), hoeheKorr: r(S.corr), hotspots: hot.length, abweichung: r(S.bias), ausgerichtet: S.aligned, lat: r(mesh?.lat, 5), lon: r(mesh?.lon, 5), gpsGenau: r(g?.accuracy), gpsHoehe: r(g?.altitude), gelaende: r(mesh?.ground), auge: r(mesh?.eye), missweisung: r(mesh?.decl, 2),
     alpha: r(S.sens?.a), beta: r(S.sens?.b), gamma: r(S.sens?.g), schirm: S.sens?.scr ?? null, absolut: S.sens?.abs ?? null, kompass: r(S.wch), kompassGenau: r(S.wacc), roh: S.raw && r(headOf(S.raw)), richtung: b && r(headOf(b), 2), neigung: b && r(pitchOf(b), 2), versatz: r(S.yaw, 2), versatzNeigung: r(S.pitch, 2), bildwinkel: r(S.fov), automatik: S.auto ? (S.locked ? 'fest' : 'sucht') : 'aus', kompassVersatz: r(S.cy, 2), treffer: S.result ? [r(S.result.sum, 2), r(S.result.second, 2), S.result.n] : null, video: [$('video').videoWidth, $('video').videoHeight], ansicht: [W, H, dpr], fehlend: lost};
 }
 $('shot').onclick = async () => {
