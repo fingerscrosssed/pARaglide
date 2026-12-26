@@ -55,13 +55,13 @@ h1{font-size:36px;line-height:1.05;margin:0 0 10px}
 <div id="cards">
 <section aria-label="Karte">
 <div class="checks"><label class="c"><input type="checkbox" id="cT" checked>Thermik</label><label class="c"><input type="checkbox" id="cD" checked>Tiefe</label><label class="c"><input type="checkbox" id="cP" checked>Gipfel</label><label class="c"><input type="checkbox" id="cS">Skyways</label><label class="c"><input type="checkbox" id="cH" checked>Höhenlinien</label><label class="c"><input type="checkbox" id="cR" checked>Grate</label></div>
-<div class="row"><label for="op">Deckkraft</label><input type="range" id="op" min="10" max="100" value="65"><output id="opO"></output></div>
+<div class="row"><label for="op">Deckkraft</label><input type="range" id="op" min="10" max="100" value="50"><output id="opO"></output></div>
 <div class="scale"><span>fern, tief</span><i></i><span>nah, hoch</span></div>
 </section>
 <section aria-label="Ausrichten">
 <div class="row"><button class="b p" id="auto" aria-pressed="true"></button><button class="b" id="reset" style="flex:0 0 106px">Kompass</button></div>
 <div class="row"><button class="b k" data-y="-1" aria-label="Linie nach links">◀</button><button class="b k" data-y="1" aria-label="Linie nach rechts">▶</button><button class="b k" data-p="1" aria-label="Linie nach oben">▲</button><button class="b k" data-p="-1" aria-label="Linie nach unten">▼</button></div>
-<div class="row"><label for="fov">Bildwinkel</label><input type="range" id="fov" min="40" max="100" step="0.5"><output id="fovO"></output></div>
+<div class="row"><label for="fov">Bildwinkel</label><input type="range" id="fov" min="55" max="90" step="0.5"><output id="fovO"></output></div>
 </section>
 <section aria-label="Aufnahme">
 <div class="row"><button class="b p" id="shot">Aufnahme speichern</button></div>
@@ -86,10 +86,10 @@ h1{font-size:36px;line-height:1.05;margin:0 0 10px}
 <script>
 {
 const $ = id => document.getElementById(id), D = Math.PI / 180, R0 = 6371000;
-const S = {mode: null, name: '', eye: null, gps: null, yaw: 0, pitch: 0, fov: 67, aligned: false, wch: null, wacc: null, raw: null, sens: null,
-  look: {h: 0, p: -2}, err: {h: 0, p: 0}, t: true, s: false, ridge: true, peaks: true, relief: true, iso: true, op: .65, align: false, auto: true, locked: false, note: '', rate: 0};
-try { const o = JSON.parse(localStorage.getItem('thermikthorsten') || '{}'); if (o.fov >= 40 && o.fov <= 100) S.fov = o.fov; if (Math.abs(o.pitch) < 10) S.pitch = o.pitch; } catch {}
-const save = () => { try { localStorage.setItem('thermikthorsten', JSON.stringify({fov: S.fov, pitch: S.pitch})); } catch {} };
+const S = {mode: null, name: '', eye: null, gps: null, yaw: 0, pitch: 0, fov: 72, cy: null, aligned: false, wch: null, wacc: null, raw: null, sens: null,
+  look: {h: 0, p: -2}, err: {h: 0, p: 0}, t: true, s: false, ridge: true, peaks: true, relief: true, iso: true, op: .5, align: false, auto: true, locked: false, note: '', rate: 0};
+try { const o = JSON.parse(localStorage.getItem('thermikthorsten-4') || '{}'); if (o.fov >= 40 && o.fov <= 100) S.fov = o.fov; } catch {}
+const save = () => { try { localStorage.setItem('thermikthorsten-4', JSON.stringify({fov: S.fov})); } catch {} };
 const info = t => { if ($('info').textContent !== t) $('info').textContent = t; };
 const wrap = d => ((d + 180) % 360 + 360) % 360 - 180;
 const deg = d => Math.round((d % 360 + 360) % 360) % 360;
@@ -188,11 +188,12 @@ let mesh = null, building = false;
 async function build(lat, lon, alt) {
   if (building) return; building = true;
   try {
-    const l0 = lost, [near, far] = await Promise.all([dem(lat, lon, 12, 8.5), dem(lat, lon, 10, 41)]);
-    const X0 = mx(lon), Y0 = my(lat), at = (X, Y, r) => { const f = far(X, Y); if (r > 8000) return f; const n = near(X, Y); if (!(n > -1e4)) return f; const w = Math.max(0, (r - 7000) / 1000); return f > -1e4 ? n * (1 - w) + f * w : n; };
+    const l0 = lost, [close, near, far] = await Promise.all([dem(lat, lon, 14, 2), dem(lat, lon, 12, 8.5), dem(lat, lon, 10, 41)]);
+    const X0 = mx(lon), Y0 = my(lat), mid = (X, Y, r) => { const f = far(X, Y); if (r > 8000) return f; const n = near(X, Y); if (!(n > -1e4)) return f; const w = Math.max(0, (r - 7000) / 1000); return f > -1e4 ? n * (1 - w) + f * w : n; };
+    const at = (X, Y, r) => { const m = mid(X, Y, r); if (r > 2000) return Math.max(0, m); const c = close(X, Y), w = Math.max(0, (r - 1500) / 500); return Math.max(0, c > -1e4 ? (m > -1e4 ? c * (1 - w) + m * w : c) : m); };
     const g = at(X0, Y0, 0);
     if (!(g > -1e4)) throw new Error('Höhendaten konnten nicht geladen werden. Netz prüfen.');
-    const eye = Math.max(g + 2, alt != null ? alt + 1.5 : -1e4), pos = new Float32Array(AZ * NR * 7), alts = [], sky = new Float32Array(AZ * NR), hor = new Float32Array(AZ), hd = new Float32Array(AZ), sl = Math.sin(lat * D), cl = Math.cos(lat * D);
+    const eye = alt != null && alt > g + 40 ? alt : g + 1.8, pos = new Float32Array(AZ * NR * 7), alts = [], sky = new Float32Array(AZ * NR), hor = new Float32Array(AZ), hd = new Float32Array(AZ), sl = Math.sin(lat * D), cl = Math.cos(lat * D);
     for (let a = 0; a < AZ; a++) {
       const A = a / AZ * 2 * Math.PI, sa = Math.sin(A), ca = Math.cos(A); let top = -9;
       for (let i = 0; i < NR; i++) {
@@ -211,7 +212,7 @@ async function build(lat, lon, alt) {
         const gx = (gr * sa + gt * ca) * 1.6, gy = (gr * ca - gt * sa) * 1.6; pos[(a * NR + i) * 7 + 6] = Math.max(0, (gx * .5 - gy * .5 + .707) / Math.sqrt(gx * gx + gy * gy + 1)); } }
     alts.sort((a, b) => a - b); const lo = alts[alts.length * .05 | 0] || 0, hi = Math.max(lo + 150, alts[alts.length * .97 | 0] || 0);
     mesh = {lo, hi, lat, lon, eye, ground: g, X0, Y0, pos, sky, hor, hd, decl: declination(lat, lon), missing: lost - l0};
-    mesh.tops = findTops(mesh); upload(); layers(); names(); restart();
+    mesh.tops = findTops(mesh); mesh.edges = findEdges(mesh); upload(); layers(); names(); restart();
   } catch (e) { S.fault = e.message || String(e); } finally { building = false; }
 }
 const mosaic = {t: null, s: null};
@@ -269,24 +270,27 @@ float lines(float I,float wd){float f=max(fwidth(h.x)/I,1e-6);float x=abs(fract(
 void main(){float d=length(w);
 if(shade==1){vec3 n=normalize(cross(dFdx(w),dFdy(w)));if(n.z<0.)n=-n;float l=max(0.,dot(n,normalize(vec3(-.5,.35,.6))));vec3 g=mix(vec3(.40,.38,.33),vec3(.24,.33,.20),smoothstep(.55,.9,n.z));c=vec4(mix(g*(.35+.95*l),vec3(.66,.79,.89),1.-exp(-d/26000.)),1);}
 else{
-float far=smoothstep(log(700.),log(16000.),log(d)),up=clamp((h.x-range.x)/(range.y-range.x),0.,1.),near=smoothstep(120.,500.,d),end=1.-smoothstep(24000.,34000.,d);
+float far=smoothstep(log(700.),log(16000.),log(d)),up=clamp((h.x-range.x)/(range.y-range.x),0.,1.),near=smoothstep(200.,900.,d),end=1.-smoothstep(24000.,34000.,d);
 /* 0 = fern oder tief: kühl und dunkel, 1 = nah oder hoch: warm und hell */
 float t=clamp(.55*up+.45*(1.-far),0.,1.),land=smoothstep(.5,3.,h.x);
 vec3 tone=t<.5?mix(vec3(.13,.17,.50),vec3(.20,.50,.56),t*2.):mix(vec3(.20,.50,.56),vec3(1.,.86,.52),t*2.-1.);
-float wa=relief*land*(.20+.26*abs(t-.5)*2.);vec4 c0=vec4(tone,1)*wa;
-float sh=h.y-.707;vec4 rel=sh<0.?vec4(0,0,.04,1)*min(.42,-sh*.75):vec4(1,.97,.88,1)*min(.22,sh*.6);c0=over(rel*relief*mix(1.,.6,far),c0);
-vec4 a=s(tt,at),b=s(ts,as),k=over(b,a);
+float wa=relief*land*(.03+.11*abs(t-.5)*2.);vec4 c0=vec4(tone,1)*wa;
+float sh=h.y-.707;vec4 rel=sh<0.?vec4(0,0,.04,1)*min(.16,-sh*.3):vec4(1,.97,.88,1)*min(.10,sh*.3);c0=over(rel*relief*mix(1.,.6,far),c0);
+vec4 a=s(tt,at),b=s(ts,as);
+/* seltene Thermik (blau, grün) tritt zurück, häufige (gelb bis rot) bleibt deutlich */
+if(a.a>.01){vec3 u=a.rgb/a.a;a*=mix(.22,1.,smoothstep(-.1,.75,u.r-u.b*.6-u.g*.15));}
+vec4 k=over(b,a);
 k.rgb*=mix(1.,.62+.55*h.y,relief);float g=dot(k.rgb,vec3(.3,.59,.11));k.rgb=mix(k.rgb,vec3(.80,.90,1.15)*g,relief*(1.-t)*.7);
 k=min(k,vec4(k.a))*min(1.,o*mix(1.,mix(.62,1.25,t),relief))*(1.-smoothstep(17000.,20000.,d));
 c=over(k,c0);
-float l=max(max(lines(20.,.4)*.2,lines(100.,.5)*.38),lines(500.,.9)*.62)*iso*land;
+float l=max(lines(100.,.3)*.2,lines(500.,.6)*.4)*smoothstep(500.,1500.,d)*iso*land;
 c=over(vec4(mix(vec3(.72,.86,1.),vec3(1.,.95,.78),t),1)*l,c)*near*end;}
 float v=clamp(log2(d)/17.,0.,1.)*255.;e=vec4(floor(v)/255.,fract(v),0,1);}`);
   P2 = prog('b', `void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}`,
   `uniform sampler2D c,e;uniform int ridge,np;uniform float px,base;uniform vec2 pk[12];out vec4 o;
 float d(ivec2 p){vec4 v=texelFetch(e,clamp(p,ivec2(0),textureSize(e,0)-1),0);return v.a<.5?1e6:exp2((v.r*255.+v.g)/255.*17.);}
 void main(){ivec2 p=ivec2(gl_FragCoord.xy);o=texelFetch(c,p,0);if(ridge==0)return;
-float k=base;for(int i=0;i<np;i++){vec2 q=(gl_FragCoord.xy-pk[i])/px;k=max(k,.9*exp(-dot(q,q)/1500.));}
+float k=base;for(int i=0;i<np;i++){vec2 q=(gl_FragCoord.xy-pk[i])/px;k=max(k,.6*exp(-dot(q,q)/900.));}
 float a=d(p),m=0.;int w=px>1.5?1:0;
 for(int i=-w;i<=w;i++)for(int j=-w;j<=w;j++){if(i==0&&j==0&&w>0)continue;float n=d(p+ivec2(i,j));if(n>a*1.14+120.)m+=1.;}
 if(w==0&&d(p+ivec2(0,1))>a*1.14+120.)m=3.;m=min(1.,m/3.)*k;o=vec4(m)+o*(1.-m);}`);
@@ -321,14 +325,14 @@ function terrain(b, F, shade) {
   gl.bindVertexArray(vao); gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, 0); gl.bindVertexArray(null);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.disable(gl.DEPTH_TEST); if (!shade) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); }
   gl.useProgram(P2); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tc); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, td);
-  gl.uniform1i(U.b.c, 0); gl.uniform1i(U.b.e, 1); gl.uniform1i(U.b.ridge, !shade && (S.ridge || S.align) ? 1 : 0); gl.uniform1f(U.b.px, dpr); gl.uniform1f(U.b.base, S.align ? .55 : .2);
+  gl.uniform1i(U.b.c, 0); gl.uniform1i(U.b.e, 1); gl.uniform1i(U.b.ridge, !shade && (S.ridge || S.align) ? 1 : 0); gl.uniform1f(U.b.px, dpr); gl.uniform1f(U.b.base, S.align ? .4 : .1);
   if (!shade) { const v = summits(b, F).slice(0, 12), a = new Float32Array(24); v.forEach((q, i) => { a[i * 2] = q.x * dpr; a[i * 2 + 1] = cg.height - q.y * dpr; }); gl.uniform1i(U.b.np, v.length); gl.uniform2fv(U.b['pk[0]'], a); }
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
 /* Sichtbare Gipfel im Bild, die wichtigsten zuerst. Ohne Namen: höchste Punkte der Horizontlinie. */
 function summits(b, F) {
-  if (!mesh) return []; const l = [], src = peaks.some(p => p.ok) ? peaks : mesh.tops;
-  for (const p of src) if (p.ok) { const z = dot(b.f, p.v); if (z < .1) continue; const x = W / 2 + dot(b.r, p.v) / z * F, y = H / 2 - dot(b.u, p.v) / z * F; if (x > 0 && x < W && y > 40 && y < H - 235) l.push({p, x, y}); }
+  if (!mesh) return []; const l = [], min = mesh.lo + (mesh.hi - mesh.lo) * .15, src = peaks.some(p => p.ok) ? peaks : mesh.tops;
+  for (const p of src) if (p.ok && p.h > min) { const z = dot(b.f, p.v); if (z < .1) continue; const x = W / 2 + dot(b.r, p.v) / z * F, y = H / 2 - dot(b.u, p.v) / z * F; if (x > 0 && x < W && y > 40 && y < H - 235) l.push({p, x, y}); }
   l.sort((a, c) => c.p.el - a.p.el || a.p.d - c.p.d); const o = []; for (const q of l) if (o.every(r => Math.abs(r.x - q.x) > 34 || Math.abs(r.y - q.y) > 34)) o.push(q); return o;
 }
 function findTops(m) {
@@ -338,15 +342,15 @@ function findTops(m) {
 function labels(b, F) {
   lx.setTransform(dpr, 0, 0, dpr, 0, 0); lx.clearRect(0, 0, W, H);
   if (!b || !mesh || !S.peaks) return;
-  const used = []; lx.font = '600 14px system-ui,sans-serif'; lx.textBaseline = 'middle'; lx.lineJoin = 'round';
+  const used = []; lx.font = '600 13px system-ui,sans-serif'; lx.textBaseline = 'middle'; lx.lineJoin = 'round';
   for (const {p, x, y} of summits(b, F)) {
-    const main = used.length < 3; lx.fillStyle = '#ffd23f'; lx.strokeStyle = '#0e1a23'; lx.lineWidth = 3; const r = main ? 7 : 5;
+    const main = used.length < 3; lx.fillStyle = '#ffd23f'; lx.strokeStyle = '#0e1a23'; lx.lineWidth = 3; const r = main ? 5.5 : 4;
     lx.beginPath(); lx.moveTo(x, y - r * 1.7 - 2); lx.lineTo(x + r, y - 2); lx.lineTo(x - r, y - 2); lx.closePath(); lx.stroke(); lx.fill();
     const t = `${p.name} ${p.h} m`.trim(), w = lx.measureText(t).width, X = Math.max(8, Math.min(W - w - 8, x - w / 2)); let Y = y - 28;
     const clash = () => used.some(q => X < q[0] + q[2] + 8 && q[0] < X + w + 8 && Math.abs(q[1] - Y) < 22); for (let n = 0; n < 2 && clash(); n++) Y -= 23;
-    if (Y < 96 || clash() || used.length >= 6) continue;
+    if (Y < 96 || clash() || used.length >= 4) continue;
     used.push([X, Y, w]); if (y - Y > 40) { lx.strokeStyle = '#ffffffa0'; lx.lineWidth = 1; lx.beginPath(); lx.moveTo(x, Y + 10); lx.lineTo(x, y - 14); lx.stroke(); }
-    lx.strokeStyle = '#0e1a23d0'; lx.lineWidth = 4; lx.strokeText(t, X, Y); lx.fillStyle = '#fff'; lx.fillText(t, X, Y);
+    lx.strokeStyle = '#0e1a23d0'; lx.lineWidth = 3; lx.strokeText(t, X, Y); lx.fillStyle = '#fff'; lx.fillText(t, X, Y);
   }
 }
 function draw() {
@@ -381,7 +385,10 @@ function onOri(e) {
   let north = null;
   if (typeof e.webkitCompassHeading === 'number' && e.webkitCompassHeading >= 0) { S.wch = e.webkitCompassHeading; S.wacc = e.webkitCompassAccuracy; if (Math.abs(pitchOf(n)) < 50) north = S.wch - headOf(n); }
   else if (a) north = 0;
-  if (north != null && !S.aligned) { const t = north + (mesh ? mesh.decl : 0); S.yaw = S.seeded ? wrap(S.yaw + wrap(t - S.yaw) * .05) : wrap(t); S.seeded = true; }
+  if (north != null) {
+    const t = wrap(north + (mesh ? mesh.decl : 0)); S.cy = S.cy == null || S.cyDecl !== !!mesh ? t : wrap(S.cy + wrap(t - S.cy) * .05); S.cyDecl = !!mesh;
+    if (S.auto ? !S.locked : !S.aligned) S.yaw = S.cy;
+  }
 }
 function moved(la, lo) { if (!mesh) return 1e9; return Math.hypot((la - mesh.lat) * 111195, (lo - mesh.lon) * 111195 * Math.cos(la * D)); }
 function onPos(p) {
@@ -417,8 +424,8 @@ tabs.forEach((b, i) => b.onclick = () => go(i)); cards.addEventListener('scroll'
 const fovUI = () => { $('fov').value = S.fov; $('fovO').textContent = Math.round(S.fov) + '°'; };
 const nudge = (y, p) => { S.yaw = wrap(S.yaw + y); S.pitch = Math.max(-15, Math.min(15, S.pitch + p)); S.aligned = true; if (S.mode === 'live') save(); };
 for (const [id, k] of [['cT', 't'], ['cS', 's'], ['cR', 'ridge'], ['cP', 'peaks'], ['cD', 'relief'], ['cH', 'iso']]) $(id).onchange = e => { S[k] = e.target.checked; layers(); };
-$('op').oninput = e => { S.op = e.target.value / 100; $('opO').textContent = e.target.value + ' %'; }; $('opO').textContent = '65 %';
-$('fov').oninput = e => { S.fov = +e.target.value; fovUI(); if (S.mode === 'live') save(); }; fovUI();
+$('op').oninput = e => { S.op = e.target.value / 100; $('opO').textContent = e.target.value + ' %'; }; $('opO').textContent = '50 %';
+$('fov').oninput = e => { manual(); S.fov = +e.target.value; fovUI(); if (S.mode === 'live') save(); }; fovUI();
 /* Pfeile: Tippen 0,3°, Halten läuft und wird schneller. Die Linie bewegt sich gegenläufig zur Blickrichtung. */
 document.querySelectorAll('.k').forEach(b => {
   const y = -(b.dataset.y || 0), p = -(b.dataset.p || 0); let t = 0, n = 0;
@@ -427,103 +434,114 @@ document.querySelectorAll('.k').forEach(b => {
   for (const k of ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture']) b.addEventListener(k, stop);
   b.addEventListener('contextmenu', e => e.preventDefault()); b.onclick = e => { if (e.detail === 0) step(.3); };
 });
-const autoUI = () => { $('auto').textContent = S.auto ? (S.locked ? 'Automatik an' : 'Automatik sucht …') : 'Zurück zur Automatik'; $('auto').setAttribute('aria-pressed', S.auto); $('auto').classList.toggle('p', !S.auto || !S.locked); };
+const autoUI = () => { $('auto').textContent = S.auto ? (S.locked ? 'Automatik an' : 'Automatik gleicht ab …') : 'Zurück zur Automatik'; $('auto').setAttribute('aria-pressed', S.auto); $('auto').classList.toggle('p', !S.auto || !S.locked); };
 function manual() { S.auto = false; autoUI(); }
-function restart() { frames.length = 0; streak = 0; last3 = null; S.locked = false; S.note = 'Suche Bergkontur … Handy auf den Horizont richten.'; autoUI(); }
-$('auto').onclick = () => { S.auto = true; restart(); };
+function restart() { frames.length = 0; streak = 0; last3 = null; S.locked = false; S.pitch = 0; S.note = ''; autoUI(); }
+$('auto').onclick = () => { S.auto = true; if (S.cy != null) S.yaw = S.cy; restart(); };
 $('reset').onclick = () => { manual(); S.aligned = false; S.seeded = false; S.pitch = 0; if (S.mode === 'demo') S.yaw = 0; else save(); };
 const pts = new Map(), view = $('view'); let pinch = 0;
 view.addEventListener('pointerdown', e => { pts.set(e.pointerId, [e.clientX, e.clientY]); try { view.setPointerCapture(e.pointerId); } catch {} pinch = 0; });
 view.addEventListener('pointermove', e => {
   const o = pts.get(e.pointerId); if (!o || !S.mode) return; const dx = e.clientX - o[0], dy = e.clientY - o[1]; pts.set(e.pointerId, [e.clientX, e.clientY]);
-  if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch && S.align) { S.fov = Math.max(40, Math.min(100, 2 * Math.atan(Math.tan(S.fov * D / 2) * pinch / d) / D)); fovUI(); if (S.mode === 'live') save(); } pinch = d; return; }
+  if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch && S.align) { S.fov = Math.max(55, Math.min(90, 2 * Math.atan(Math.tan(S.fov * D / 2) * pinch / d) / D)); fovUI(); if (S.mode === 'live') save(); } pinch = d; return; }
   const F = focal(), y = -Math.atan(dx / F) / D, p = Math.atan(dy / F) / D;
   if (S.align) { manual(); nudge(y, p); } else if (S.mode === 'demo') { S.look.h += y; S.look.p = Math.max(-40, Math.min(40, S.look.p + p)); S.raw = fromLook(S.look.h, S.look.p); }
 });
 for (const t of ['pointerup', 'pointercancel']) view.addEventListener(t, e => { pts.delete(e.pointerId); pinch = 0; });
 
-/* ---------- Automatisch ausrichten: Horizont im Bild gegen Horizont aus Höhendaten ---------- */
-const frames = [], L = 480, ac = document.createElement('canvas'), ax = ac.getContext('2d', {willReadFrequently: true});
-function grab() {
-  const b = S.raw, v = $('video'); let src = v, vw = v.videoWidth, vh = v.videoHeight;
-  if (S.mode === 'demo') { terrain(turn(b, S.err.h, S.err.p), focal(), true); src = cg; vw = cg.width; vh = cg.height; }
-  if (!vw) return null;
-  /* k: Bildpixel je Brennweiten-Einheit (halbe lange Videoseite) */
-  const q = L / Math.max(vw, vh), w = Math.round(vw * q), h = Math.round(vh * q); ac.width = w; ac.height = h; ax.drawImage(src, 0, 0, w, h);
-  const k = S.mode === 'demo' ? focal() * Math.tan(S.fov * D / 2) * dpr * q : L / 2, d = ax.getImageData(0, 0, w, h).data, N = 4;
-  if (S.mode === 'demo') draw();
-  /* Farbsprung zwischen den 4 Pixeln über und unter jedem Punkt, waagrecht geglättet */
-  const G = new Float32Array(w * h), I = [0, 1, 2].map(() => new Float32Array((h + 1) * w));
-  for (let c = 0; c < 3; c++) { const s = I[c]; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const a = x ? x - 1 : 0, e = x < w - 1 ? x + 1 : x; s[(y + 1) * w + x] = s[y * w + x] + (d[(y * w + a) * 4 + c] + d[(y * w + x) * 4 + c] + d[(y * w + e) * 4 + c]) / 3; } }
-  const hist = new Uint32Array(766); let cnt = 0;
-  for (let y = N; y < h - N; y++) for (let x = 0; x < w; x++) { let t = 0, sg = 0; for (let c = 0; c < 3; c++) { const s = I[c], m = s[y * w + x], g = (m * 2 - s[(y - N) * w + x] - s[(y + N) * w + x]) / N; t += Math.abs(g); sg += g; } G[y * w + x] = sg >= 0 ? t : t * .7; hist[Math.min(765, t | 0)]++; cnt++; }
-  let ref = 765, acc = 0; while (ref > 0 && (acc += hist[ref]) < cnt * .03) ref--; ref = Math.max(18, ref * .7);
-  /* Über dem Horizont ist Himmel: jede Struktur darüber macht einen Punkt unwahrscheinlicher */
-  const E = new Float32Array(w * h), C = new Float32Array(w * h);
-  for (let x = 0; x < w; x++) { let T = 0; for (let y = N; y < h - N; y++) { if (y >= 2 * N) T += Math.max(0, G[(y - N) * w + x] / ref - .2); E[y * w + x] = Math.min(1, G[y * w + x] / ref) * (.4 + .6 * Math.exp(-T / 14)); } }
-  for (let x = 0; x < w; x++) for (let y = 0; y < h; y++) { let m = 0; for (let j = Math.max(0, y - 5); j <= Math.min(h - 1, y + 5); j++) { const v = E[j * w + x] * (1 - Math.abs(j - y) * .1); if (v > m) m = v; } C[y * w + x] = m; }
-  return {b, w, h, k, E, C, head: headOf(b)};
-}
-const horAt = a => { const x = ((a / (2 * Math.PI) * AZ) % AZ + AZ) % AZ, i = x | 0, j = (i + 1) % AZ; return mesh.hd[i] < 250 || mesh.hd[j] < 250 ? NaN : mesh.hor[i] + (mesh.hor[j] - mesh.hor[i]) * (x - i); };
-/* Projiziert den berechneten Horizont ins Bild; Ergebnis: x, y Paare */
-function curve(q, yaw, pitch, fov, step) {
-  const b = turn(q.b, yaw, pitch), F = q.k / Math.tan(fov * D / 2), half = Math.atan(q.w / 2 / F) * 1.3, mid = headOf(b) * D, o = [];
-  for (let a = -half; a <= half; a += step * D) { const A = mid + a, e = horAt(A); if (e !== e) continue; const v = [Math.sin(A), Math.cos(A), e], z = dot(b.f, v); if (z < .2) continue; const x = q.w / 2 + dot(b.r, v) / z * F; if (x >= 0 && x < q.w - 1) o.push(x, q.h / 2 - dot(b.u, v) / z * F); }
-  o.full = 2 * Math.atan(q.w / 2 / F) / D / step; o.F = F; return o;
-}
-function hit(q, o, dy, map) {
-  let s = 0, n = 0; for (let i = 0; i < o.length; i += 2) { const y = o[i + 1] + dy; if (y < 8 || y > q.h - 9) continue; n++; const x = o[i] | 0, j = y | 0, t = y - j, k = j * q.w + x; s += map[k] * (1 - t) + map[k + q.w] * t; }
-  return s / Math.max(n, o.full * .7);
-}
-const score = (fr, yaw, pitch, fov) => { let s = 0; for (const q of fr) s += hit(q, curve(q, yaw, pitch, fov, .25), 0, q.E); return s / fr.length - Math.abs(fov - 67) * .0015; };
-let pauseAt = 0; const breathe = async () => { if (performance.now() - pauseAt > 10) { await wait(0); pauseAt = performance.now(); } };
-function local(fr, p, ry, rp, rf) {
-  let best = {...p, s: score(fr, p.yaw, p.pitch, p.fov)};
-  for (let k = 1; k > .06; k *= .5) for (let more = true, n = 0; more && n < 12; n++) { more = false; const c = best;
-    for (const [y, q, f] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [1, 1, 0], [-1, 1, 0], [1, -1, 0], [-1, -1, 0], [0, 0, 1], [0, 0, -1]]) { if (f && !rf) continue; const a = c.yaw + y * k * ry, b = c.pitch + q * k * rp, g = Math.max(50, Math.min(82, c.fov + f * k * rf)), s = score(fr, a, b, g); if (s > best.s + 1e-5) { best = {yaw: a, pitch: b, fov: g, s}; more = true; } } }
-  return best;
-}
-async function search(fr) {
-  const good = S.wacc != null && S.wacc >= 0 && S.wacc <= 25 || S.sens && S.sens.abs, span = S.mode === 'demo' ? 40 : good ? 50 : 180, y0 = S.yaw, all = [];
-  const fovs = S.mode === 'demo' ? [S.fov] : [60, 67, 74];
-  for (const fov of fovs) for (let y = -span; y < span; y += .5) {
-    const cs = fr.map(q => curve(q, y0 + y, 0, fov, .5)); let b = {s: -1};
-    for (let p = -3; p <= 3; p += .5) { let s = 0; fr.forEach((q, i) => s += hit(q, cs[i], cs[i].F * Math.tan(p * D), q.C)); s /= fr.length; if (s > b.s) b = {s, yaw: y0 + y, pitch: p, fov}; }
-    all.push(b); await breathe();
+/* ---------- Automatisch ausrichten ----------
+   Start: Kompass + Lagesensor. Feinabgleich: berechnete Geländekanten (Grate vor Tal oder Himmel, Küste) gegen das Kamerabild.
+   Gezählt wird, ob entlang einer Kante durchgehend derselbe Farbunterschied besteht. Gestrüpp und Wolken mitteln sich dabei heraus. */
+function findEdges(m) {
+  const out = [], open = []; const step = 2 * Math.PI / AZ, sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  for (let n = 0; n <= AZ; n++) {
+    const a = n % AZ, A = a * step, here = [], P = i => (a * NR + i) * 7; let top = -9, last = -1, sea = false;
+    for (let i = 4; i < NR; i++) { const e = m.pos[P(i) + 2] / rings[i]; if (e <= top) continue;
+      const r = rings[i];
+      if (last >= 0 && r > rings[last] * 1.14 + 120) here.push({r: rings[last], e: top, w: Math.min(1, Math.log(r / rings[last]) / .9) * sm(250, 1200, rings[last]), k: 0});
+      const h = m.pos[P(i) + 5], s = h < .7; if (last >= 0 && last === i - 1 && s !== sea && r > 1500) here.push({r, e, w: .6, k: 1}); sea = s; top = e; last = i; }
+    if (last > 0 && rings[last] < 39000) here.push({r: rings[last], e: top, w: sm(250, 1200, rings[last]), k: 0});
+    for (const c of open) c.hit = false;
+    for (const h of here) { h.v = [Math.sin(A), Math.cos(A), h.e]; let b = null, bd = .12; for (const c of open) { const q = c.p[c.p.length - 1], d = Math.abs(Math.log(q.r / h.r)); if (!c.hit && q.k === h.k && d < bd && Math.abs(q.e - h.e) < .012) { b = c; bd = d; } } if (b) { b.p.push(h); b.hit = true; } else open.push({p: [h], hit: true}); }
+    for (let i = open.length - 1; i >= 0; i--) if (!open[i].hit || n === AZ) { const p = open[i].p; open.splice(i, 1); for (let j = 0; j + 5 <= p.length; j += 9) cut(p.slice(j, j + 10)); }
   }
-  all.sort((a, b) => b.s - a.s); const top = [];
-  for (const c of all) { if (top.every(t => Math.abs(wrap(t.yaw - c.yaw)) > 4)) top.push(c); if (top.length >= 8) break; }
-  const fine = []; for (const c of top) { fine.push(local(fr, c, 1, .5, S.mode === 'demo' ? 0 : 3)); await breathe(); }
-  fine.sort((a, b) => b.s - a.s); const a = fine[0], z = fine.find(t => Math.abs(wrap(t.yaw - a.yaw)) > 4) || {s: 0};
-  return {...a, second: z.s};
+  function cut(p) { if (p.length < 5) return; const w = p.reduce((s, q) => s + q.w, 0) / p.length * Math.sqrt(p.length / 10); if (w > .08) out.push({w, v: p.map(q => q.v), c: p[p.length >> 1].v}); }
+  return out;
 }
-let bad = 0, thinking = false, lastFix = 0, streak = 0, last3 = null;
+const frames = [], ac = document.createElement('canvas'), ax = ac.getContext('2d', {willReadFrequently: true});
+/* Zwei Auflösungen, je Farbkanal 3 × 3 geglättet */
+function plane(src, vw, vh, L, k) {
+  const q = L / Math.max(vw, vh), w = Math.round(vw * q), h = Math.round(vh * q); ac.width = w; ac.height = h; ax.drawImage(src, 0, 0, w, h);
+  const d = ax.getImageData(0, 0, w, h).data, o = new Float32Array(w * h * 3), t = new Float32Array(w * h * 3);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const a = x ? x - 1 : 0, b = x < w - 1 ? x + 1 : x; for (let c = 0; c < 3; c++) t[(y * w + x) * 3 + c] = d[(y * w + a) * 4 + c] + d[(y * w + x) * 4 + c] + d[(y * w + b) * 4 + c]; }
+  for (let y = 0; y < h; y++) { const a = y ? y - 1 : 0, b = y < h - 1 ? y + 1 : y; for (let x = 0; x < w * 3; x++) o[y * w * 3 + x] = (t[a * w * 3 + x] + t[y * w * 3 + x] + t[b * w * 3 + x]) / 9; }
+  return {w, h, k: k * q, d: o};
+}
+function frame(src, vw, vh, k, b) { return {b, head: headOf(b), lo: plane(src, vw, vh, 320, k), hi: plane(src, vw, vh, 640, k), at: performance.now()}; }
+function grab() {
+  const b = S.raw, v = $('video');
+  if (S.mode === 'demo') { terrain(turn(b, S.err.h, S.err.p), focal(), true); const f = frame(cg, cg.width, cg.height, focal() * Math.tan(S.fov * D / 2) * dpr, b); draw(); return f; }
+  return v.videoWidth ? frame(v, v.videoWidth, v.videoHeight, Math.max(v.videoWidth, v.videoHeight) / 2, b) : null;
+}
+/* Güte jeder Kante im Bild für eine Lage; dys: mehrere senkrechte Verschiebungen auf einmal */
+function rate(I, b, F, edges, dys, put) {
+  const w = I.w, h = I.h, d = I.d, X = new Float32Array(12), Y = new Float32Array(12), wide = Math.hypot(w, h) / 2 / F, g = 4;
+  for (const s of edges) {
+    const cz = dot(b.f, s.c); if (cz < .3 || Math.abs(dot(b.r, s.c) / cz) > wide) continue;
+    let n = 0; for (const v of s.v) { const z = dot(b.f, v); X[n] = w / 2 + dot(b.r, v) / z * F; Y[n] = h / 2 - dot(b.u, v) / z * F; n++; }
+    const dx = X[n - 1] - X[0], dy = Y[n - 1] - Y[0], l = Math.hypot(dx, dy) || 1, nx = -dy / l * g, ny = dx / l * g;
+    for (let j = 0; j < dys.length; j++) {
+      let m0 = 0, m1 = 0, m2 = 0, e = 0, c = 0;
+      for (let i = 0; i < n; i++) { const x = X[i], y = Y[i] + dys[j], x0 = x + nx + .5 | 0, y0 = y + ny + .5 | 0, x1 = x - nx + .5 | 0, y1 = y - ny + .5 | 0;
+        if (x0 < 0 || x1 < 0 || y0 < 0 || y1 < 0 || x0 >= w || x1 >= w || y0 >= h || y1 >= h) continue;
+        const p = (y0 * w + x0) * 3, q = (y1 * w + x1) * 3, a0 = d[p] - d[q], a1 = d[p + 1] - d[q + 1], a2 = d[p + 2] - d[q + 2]; m0 += a0; m1 += a1; m2 += a2; e += a0 * a0 + a1 * a1 + a2 * a2; c++; }
+      if (c < 4) continue; const m = Math.sqrt(m0 * m0 + m1 * m1 + m2 * m2) / c; put(j, m / (Math.sqrt(e / c) + 6) * m / (m + 14), s.w * Math.sqrt(c / n));
+    }
+  }
+}
+let pauseAt = 0; const breathe = async () => { if (performance.now() - pauseAt > 9) { await wait(0); pauseAt = performance.now(); } };
+/* Suche um eine Ausgangslage. sy: Unsicherheit der Richtung in Grad; ergibt z = Abstand vom Zufall */
+async function match(fr, edges, y0, span, sy, fov0, freeFov) {
+  const P = []; for (let p = -2; p <= 2.01; p += .5) P.push(p);
+  const fovs = freeFov ? [fov0 - 5, fov0, fov0 + 5] : [fov0], cells = []; let mu = 0, sd = 0, cnt = 0;
+  for (const fov of fovs) for (let y = -span; y <= span; y += .5) {
+    const A = new Float64Array(P.length), B = new Float64Array(P.length), C = new Float64Array(P.length);
+    for (const q of fr) { const F = q.lo.k / Math.tan(fov * D / 2); rate(q.lo, turn(q.b, y0 + y, 0), F, edges, P.map(p => F * Math.tan(p * D)), (j, s, w) => { A[j] += w * s; B[j] += w; C[j] += w * w; mu += s; sd += s * s; cnt++; }); }
+    P.forEach((p, j) => cells.push({yaw: y0 + y, pitch: p, fov, a: A[j], b: B[j], c: C[j]})); await breathe();
+  }
+  if (!cnt) return null; mu /= cnt; sd = Math.sqrt(Math.max(1e-6, sd / cnt - mu * mu));
+  const prior = (yaw, pitch, fov) => .5 * Math.min(9, ((yaw - y0) / sy) ** 2) + .5 * (pitch / .9) ** 2 + .5 * ((fov - fov0) / 4) ** 2;
+  for (const c of cells) c.z = (c.a - mu * c.b) / (sd * Math.sqrt(c.c + .5)) - prior(c.yaw, c.pitch, c.fov);
+  cells.sort((a, b) => b.z - a.z); const top = []; for (const c of cells) { if (top.every(t => Math.abs(wrap(t.yaw - c.yaw)) > 2.5)) top.push(c); if (top.length >= 8) break; }
+  const fine = (yaw, pitch, fov) => { let a = 0, b = 0, c = 0; for (const q of fr) rate(q.hi, turn(q.b, yaw, pitch), q.hi.k / Math.tan(fov * D / 2), edges, [0], (j, s, w) => { a += w * s; b += w; c += w * w; }); return (a - mu * b) / (sd * Math.sqrt(c + .5)) - prior(yaw, pitch, fov); };
+  const res = [];
+  for (const t of top) { let c = {yaw: t.yaw, pitch: t.pitch, fov: t.fov, z: fine(t.yaw, t.pitch, t.fov)};
+    for (let k = .4; k > .04; k *= .5) for (let more = true, n = 0; more && n < 8; n++) { more = false; const o = c;
+      for (const [y, p, f] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [1, 1, 0], [-1, 1, 0], [1, -1, 0], [-1, -1, 0], [0, 0, 1], [0, 0, -1]]) { if (f && !freeFov) continue; const Q = [o.yaw + y * k, o.pitch + p * k, Math.max(55, Math.min(90, o.fov + f * k * 3))], z = fine(...Q); if (z > c.z + 1e-4) { c = {yaw: Q[0], pitch: Q[1], fov: Q[2], z}; more = true; } } await breathe(); }
+    c.lo = t.z; c.sum = c.z * .75 + t.z * .25; res.push(c); }
+  res.sort((a, b) => b.sum - a.sum); const best = res[0], z2 = res.find(r => Math.abs(wrap(r.yaw - best.yaw)) > 2.5);
+  return {...best, second: z2 ? z2.sum : 0};
+}
+let thinking = false, lastFix = 0, streak = 0, last3 = null;
 async function auto() {
   if (thinking || !S.auto || !mesh || !S.raw || document.visibilityState !== 'visible') return;
-  if (S.locked && performance.now() - lastFix < 1500) return;
-  const roll = Math.abs(Math.atan2(S.raw.r[2], S.raw.u[2])) / D, pi = pitchOf(S.raw);
-  if (roll > 25 || Math.abs(pi) > 28) { if (!S.locked) S.note = 'Handy gerade halten und auf den Horizont richten.'; return; }
-  if (S.mode === 'live' && S.rate > 8) { if (!S.locked) S.note = 'Langsamer schwenken und kurz stillhalten.'; return; }
+  if (S.locked && performance.now() - lastFix < 1800) return;
+  const compass = S.mode === 'live' && S.cy != null && (S.wacc == null || S.wacc >= 0 && S.wacc <= 25);
+  if (S.locked && compass && S.lockCy != null && Math.abs(wrap(S.cy - S.lockCy)) > 15) restart(); /* Kompass hat sich neu kalibriert */
+  if (!S.locked) S.note = S.mode === 'live' && !compass ? 'Kompass ist ungenau. Handy in einer Acht bewegen, dann langsam schwenken.' : S.mode === 'live' ? 'Nach Kompass ausgerichtet, Feinabgleich läuft …' : 'Feinabgleich läuft … schau dich langsam um.';
+  const roll = Math.abs(Math.atan2(S.raw.r[2], S.raw.u[2])) / D;
+  if (roll > 40 || Math.abs(pitchOf(S.raw)) > 35 || S.mode === 'live' && S.rate > 8) return;
   thinking = true;
   try {
     const m = mesh, q = grab(); if (!q) return;
-    if (S.locked) {
-      /* nachführen: nur kleine, eindeutig bessere Korrekturen */
-      lastFix = performance.now(); const now = {yaw: S.yaw, pitch: S.pitch, fov: S.fov}, s0 = score([q], S.yaw, S.pitch, S.fov), n = local([q], now, .5, .3, 0);
-      if (S.auto && n.s > .45 && n.s > s0 + .04 && Math.abs(n.yaw - now.yaw) < 3 && Math.abs(n.pitch - now.pitch) < 2) { S.yaw = wrap(S.yaw + (n.yaw - now.yaw) * .5); S.pitch += (n.pitch - now.pitch) * .5; }
-      /* passt die Kontur länger nicht mehr, sucht die App von selbst neu; bis dahin bleibt die alte Ausrichtung */
-      bad = Math.max(s0, n.s) < .28 ? bad + 1 : 0; if (S.auto && bad >= 8) { bad = 0; restart(); S.note = 'Prüfe die Ausrichtung … langsam über den Horizont schwenken.'; }
-      return;
-    }
-    const i = frames.findIndex(f => Math.abs(wrap(f.head - q.head)) < 9); if (i >= 0) frames[i] = q; else { frames.push(q); if (frames.length > 6) frames.shift(); }
-    const r = await search([...frames]); S.result = {...r, n: frames.length};
-    if (!S.auto || mesh !== m) return;
-    const n = frames.length, clear = r.s - r.second;
-    /* gleiche Lösung über mehrere neue Blickrichtungen zählt auch bei Wolken */
-    if (i < 0) { streak = last3 && Math.abs(wrap(last3.yaw - r.yaw)) < 2 && Math.abs(last3.pitch - r.pitch) < 1 ? streak + 1 : 1; last3 = r; }
-    if (r.s > (n > 1 ? .42 : .5) && clear > (n > 2 ? .09 : n > 1 ? .12 : .16) || r.s > .3 && n >= 4 && streak >= 3 && clear > .04) {
-      S.yaw = wrap(r.yaw); S.pitch = r.pitch; S.fov = r.fov; S.aligned = S.locked = true; lastFix = performance.now(); fovUI(); if (S.mode === 'live') save();
-    } else S.note = n < 3 ? 'Suche Bergkontur … langsam nach links und rechts schwenken.' : 'Noch nicht eindeutig. Weiter schwenken, am besten zu markanten Gipfeln vor freiem Himmel.';
+    const i = frames.findIndex(f => Math.abs(wrap(f.head - q.head)) < 7); if (i >= 0) frames[i] = q; else { frames.push(q); if (frames.length > 5) frames.shift(); }
+    const demo = S.mode === 'demo', lock = S.locked, y0 = lock ? S.yaw : compass ? S.cy : S.yaw, live = !demo && (compass || lock);
+    const r = await match([...frames], m.edges, y0, lock ? 3 : live ? 20 : demo ? 25 : 180, lock ? 3 : live ? Math.max(6, (S.wacc || 10) * .7) : demo ? 15 : 1e3, S.fov, !demo && (!lock || frames.length > 1));
+    lastFix = performance.now(); if (!r) return; S.result = {...r, n: frames.length}; if (!S.auto || mesh !== m || S.locked !== lock) return;
+    if (lock) { if (r.sum > 3) { if (!demo) S.fov += (r.fov - S.fov) * .3; fovUI(); S.yaw = wrap(S.yaw + wrap(r.yaw - S.yaw) * .5); S.pitch += (r.pitch - S.pitch) * .5; } return; }
+    streak = last3 && Math.abs(wrap(last3.yaw - r.yaw)) < 1.5 && Math.abs(last3.pitch - r.pitch) < .8 ? streak + 1 : 1; last3 = r;
+    const gap = r.sum - r.second, wide = !live && !demo;
+    if ((wide ? r.sum > 6.5 && gap > 1.5 : r.sum > 4.5 && gap > .8 || r.sum > 1.8 && gap > 1.6) && streak >= 2 && (!wide || frames.length > 1)) { S.yaw = wrap(r.yaw); S.pitch = r.pitch; S.fov = r.fov; S.aligned = S.locked = true; S.lockCy = S.cy; fovUI(); if (!demo) save(); }
   } catch (e) { S.note = 'Automatik: ' + e.message; } finally { thinking = false; autoUI(); }
 }
 setInterval(auto, 350); autoUI();
@@ -531,8 +549,8 @@ setInterval(auto, 350); autoUI();
 /* ---------- Aufnahme ---------- */
 function values() {
   const b = overlay(), r = (v, n = 1) => v == null ? null : +(+v).toFixed(n), g = S.gps;
-  return {v: 3, zeit: new Date().toISOString(), modus: S.mode, ausgerichtet: S.aligned, lat: r(mesh?.lat, 5), lon: r(mesh?.lon, 5), gpsGenau: r(g?.accuracy), gpsHoehe: r(g?.altitude), gelaende: r(mesh?.ground), auge: r(mesh?.eye), missweisung: r(mesh?.decl, 2),
-    alpha: r(S.sens?.a), beta: r(S.sens?.b), gamma: r(S.sens?.g), schirm: S.sens?.scr ?? null, absolut: S.sens?.abs ?? null, kompass: r(S.wch), kompassGenau: r(S.wacc), roh: S.raw && r(headOf(S.raw)), richtung: b && r(headOf(b), 2), neigung: b && r(pitchOf(b), 2), versatz: r(S.yaw, 2), versatzNeigung: r(S.pitch, 2), bildwinkel: r(S.fov), automatik: S.auto ? (S.locked ? 'fest' : 'sucht') : 'aus', treffer: S.result ? [r(S.result.s, 2), r(S.result.second, 2), S.result.n] : null, video: [$('video').videoWidth, $('video').videoHeight], ansicht: [W, H, dpr], fehlend: lost};
+  return {v: 4, zeit: new Date().toISOString(), modus: S.mode, ausgerichtet: S.aligned, lat: r(mesh?.lat, 5), lon: r(mesh?.lon, 5), gpsGenau: r(g?.accuracy), gpsHoehe: r(g?.altitude), gelaende: r(mesh?.ground), auge: r(mesh?.eye), missweisung: r(mesh?.decl, 2),
+    alpha: r(S.sens?.a), beta: r(S.sens?.b), gamma: r(S.sens?.g), schirm: S.sens?.scr ?? null, absolut: S.sens?.abs ?? null, kompass: r(S.wch), kompassGenau: r(S.wacc), roh: S.raw && r(headOf(S.raw)), richtung: b && r(headOf(b), 2), neigung: b && r(pitchOf(b), 2), versatz: r(S.yaw, 2), versatzNeigung: r(S.pitch, 2), bildwinkel: r(S.fov), automatik: S.auto ? (S.locked ? 'fest' : 'sucht') : 'aus', kompassVersatz: r(S.cy, 2), treffer: S.result ? [r(S.result.sum, 2), r(S.result.second, 2), S.result.n] : null, video: [$('video').videoWidth, $('video').videoHeight], ansicht: [W, H, dpr], fehlend: lost};
 }
 $('shot').onclick = async () => {
   const msg = $('shotMsg'); if (!mesh || !S.raw) { msg.textContent = 'Erst warten, bis das Gelände geladen ist.'; return; }
@@ -549,7 +567,7 @@ $('shot').onclick = async () => {
 };
 if (!gl) { $('startMsg').textContent = 'Dieser Browser kann kein WebGL 2.'; document.querySelectorAll('#start button').forEach(b => b.disabled = true); }
 else { initGL(); cg.addEventListener('webglcontextlost', e => { e.preventDefault(); S.fault = 'Grafik wurde beendet. Bitte Seite neu laden.'; }); }
-window.thermikthorsten = {S, frames, restart, declination, get mesh() { return mesh; }, get peaks() { return peaks; }, focal, overlay, draw, headOf, pitchOf};
+window.thermikthorsten = {S, frames, restart, match, frame, fromSensor, turn, declination, get mesh() { return mesh; }, get peaks() { return peaks; }, focal, overlay, draw, headOf, pitchOf};
 }
 </script>
 </body>
