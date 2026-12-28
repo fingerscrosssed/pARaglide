@@ -140,7 +140,7 @@ h2{font-size:15px;font-weight:600;color:#b4c4cf;margin:20px 0 8px}
 <script>
 {
 /* bei jeder Änderung hochzählen */
-const VERSION = 16, STAND = '28.12.2026';
+const VERSION = 17, STAND = '28.12.2026';
 const $ = id => document.getElementById(id), D = Math.PI / 180, R0 = 6371000;
 const S = {kk: 'auto', kkNow: null, kkFall: false, th: 'auto', life: 12, drift: false, lat: 80, latOk: false, fovOk: false, cal: false, goal: null, walk: false, ses: 0, cap: 2, mode: null, name: '', eye: null, gps: null, yaw: 0, pitch: 0, fov: 70, cy: null, bias: 0, flying: false, fix: null, now: null, corr: 0, air: {touch: false, turn: 0, tilt: 0, sx: 0, sy: 0, v: 0, w: 0, lift: 0, vl: 0, follow: false, on: false, lat: 0, lon: 0, alt: 0, go: false, sens: false, t: 0}, aligned: false, wch: null, wacc: null, raw: null, sens: null,
   look: {h: 0, p: -2}, err: {h: 0, p: 0}, t: true, s: false, view: 'sat', wind: true, hot: true, peaks: true, relief: true, iso: true, op: .5, align: false, auto: true, locked: false, note: '', rate: 0};
@@ -591,7 +591,7 @@ function peakLabels(b, F) {
 const goggle = () => sim() && S.view.startsWith('goggle'), slimHud = () => HUD && S.view !== 'gogglefull', mono = () => S.view === 'gogglemono', dark = () => HUD || sim() && S.view === 'bare';
 const sim = () => S.mode === 'demo' || S.air.on; /* kein Kamerabild im Hintergrund */
 /* ---------- Skibrille mit Folienfeld oben in der Mitte, maßstabsgetreu in Winkeln ---------- */
-const WG = {w: 21, h: 13, right: 0, down: -10, field: 100, rim: 1.12}; /* Display 21 x 13 Grad, Mitte 10 Grad über der Blickmitte; rim: Folie etwas größer als das Bild; gezeigtes Sichtfeld 100 Grad breit */
+const WG = {w: 26, h: 16, right: 0, down: -17, field: 100, rim: 1.12}; /* Display 26 x 16 Grad, Mitte 17 Grad über der Blickmitte; rim: Folie etwas größer als das Bild; gezeigtes Sichtfeld 100 Grad breit */
 const WGX = Math.tan(WG.w / 2 * D), WGY = Math.tan(WG.h / 2 * D);
 const viewF = () => goggle() ? W / 2 / Math.tan(WG.field / 2 * D) : focal();
 let P3 = null, lensTex = null, lensWait = 0;
