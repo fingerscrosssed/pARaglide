@@ -30,6 +30,8 @@ nav #fold{flex:0 0 46px;font-size:18px}
 .flies #lens{left:152px;right:88px;width:calc(100% - 240px);max-width:330px;transform:none}
 #lens.big{left:10px!important;right:auto;width:calc(100% - 20px)!important;max-width:640px;transform:none;z-index:4}
 .goggle #top{display:none}
+.mono #lens{filter:grayscale(1)}
+@media (max-height:520px){#lens:not(.big){width:210px!important;left:50%!important;right:auto!important;transform:translateX(-50%)!important}}
 .sel{flex:1;min-height:38px;background:#1b2b37;color:#fff;border:1px solid #6d818f;border-radius:9px;padding:0 10px;font:16px system-ui,sans-serif}
 #toast{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);z-index:3;width:min(330px,calc(100% - 40px));background:#0e1a23f2;border:1.5px solid #ffd23f;border-radius:14px;padding:16px 18px;text-align:center;pointer-events:none}#toast b{display:block;font-size:20px;line-height:1.25;margin:2px 0 4px}#toast span{font-size:14px;color:#b9cbd6}
 .wh{display:flex;align-items:center;justify-content:space-between}.wh small{text-align:right}
@@ -76,7 +78,7 @@ h2{font-size:15px;font-weight:600;color:#b4c4cf;margin:20px 0 8px}
 <div id="view"><video id="video" playsinline muted autoplay></video><canvas id="gl"></canvas><canvas id="lab"></canvas></div>
 <button id="menu" class="b" hidden>‹ Menü</button>
 <button id="fly" class="b" hidden>Aus der Luft</button>
-<select id="view3" aria-label="Untergrund" hidden><option value="sat">Satellit</option><option value="relief">Relief</option><option value="bare">Nur Overlay</option><option value="goggle">Skibrille</option><option value="gogglefull">Skibrille, volles Overlay</option></select>
+<select id="view3" aria-label="Untergrund" hidden><option value="sat">Satellit</option><option value="relief">Relief</option><option value="bare">Nur Overlay</option><option value="goggle">Skibrille</option><option value="gogglemono">Skibrille, einfarbig</option><option value="gogglefull">Skibrille, volles Overlay</option></select>
 <div id="stick" role="application" aria-label="Steuerknüppel: vor, zurück und Kurven" hidden><i></i></div>
 <div id="lift" hidden><button class="b" data-l="1" aria-label="Steigen">▲</button><button class="b" data-l="-1" aria-label="Sinken">▼</button></div>
 <canvas id="lens" role="button" tabindex="0" aria-label="Displaybild vergrößern" hidden></canvas>
@@ -138,7 +140,7 @@ h2{font-size:15px;font-weight:600;color:#b4c4cf;margin:20px 0 8px}
 <script>
 {
 /* bei jeder Änderung hochzählen */
-const VERSION = 15, STAND = '28.12.2026';
+const VERSION = 16, STAND = '28.12.2026';
 const $ = id => document.getElementById(id), D = Math.PI / 180, R0 = 6371000;
 const S = {kk: 'auto', kkNow: null, kkFall: false, th: 'auto', life: 12, drift: false, lat: 80, latOk: false, fovOk: false, cal: false, goal: null, walk: false, ses: 0, cap: 2, mode: null, name: '', eye: null, gps: null, yaw: 0, pitch: 0, fov: 70, cy: null, bias: 0, flying: false, fix: null, now: null, corr: 0, air: {touch: false, turn: 0, tilt: 0, sx: 0, sy: 0, v: 0, w: 0, lift: 0, vl: 0, follow: false, on: false, lat: 0, lon: 0, alt: 0, go: false, sens: false, t: 0}, aligned: false, wch: null, wacc: null, raw: null, sens: null,
   look: {h: 0, p: -2}, err: {h: 0, p: 0}, t: true, s: false, view: 'sat', wind: true, hot: true, peaks: true, relief: true, iso: true, op: .5, align: false, auto: true, locked: false, note: '', rate: 0};
@@ -553,8 +555,8 @@ function columns(b, F, only) {
     if (q.from < 0) continue; let z0 = q.z + q.from, z1 = q.z + 6000; const f = z => dot(b.f, [q.e - o[0], q.n - o[1], z - o[2]]), n0 = f(z0), n1 = f(z1), c = 20; if (n0 < c && n1 < c) continue;
     if (n0 < c) z0 += (z1 - z0) * (c - n0) / (n1 - n0); else if (n1 < c) z1 = z0 + (z1 - z0) * (n0 - c) / (n0 - n1);
     const A = pr([q.e, q.n, z0]), B = pr([q.e, q.n, z1]), len = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1;
-    const k = Math.min(1, H * 1.1 / len), X = A[0] + (B[0] - A[0]) * k, Y = A[1] + (B[1] - A[1]) * k; if (Math.max(A[0], X) < -20 || Math.min(A[0], X) > W + 20) continue;
-    const g = lx.createLinearGradient(A[0], A[1], X, Y), al = .5 + .45 * q.v, wd = Math.max(1.6, Math.min(5, 9000 / Math.max(1500, d) * (.5 + .5 * q.v)));
+    const k = HUD ? 1 : Math.min(1, H * 1.1 / len), X = A[0] + (B[0] - A[0]) * k, Y = A[1] + (B[1] - A[1]) * k; if (Math.max(A[0], X) < -20 || Math.min(A[0], X) > W + 20) continue;
+    const g = HUD ? lx.createLinearGradient(0, Math.min(H, Math.max(40, A[1])), 0, Math.min(H, Math.max(40, A[1])) - H * 1.1) : lx.createLinearGradient(A[0], A[1], X, Y), al = .5 + .45 * q.v, wd = Math.max(1.6, Math.min(5, 9000 / Math.max(1500, d) * (.5 + .5 * q.v)));
     g.addColorStop(0, `rgba(255,84,46,${al})`); g.addColorStop(.4, `rgba(255,120,60,${al * .7})`); g.addColorStop(1, 'rgba(255,190,120,0)');
     lx.lineCap = 'round'; for (const [w, a] of [[wd + 4, .22], [wd, 1]]) { lx.globalAlpha = a; lx.strokeStyle = g; lx.lineWidth = w; lx.beginPath(); lx.moveTo(A[0], A[1]); lx.lineTo(X, Y); lx.stroke(); } lx.globalAlpha = 1;
     if (q.from === 0 && n0 >= c) { lx.fillStyle = '#ff542e'; lx.strokeStyle = '#fff'; lx.lineWidth = 1.5; lx.beginPath(); lx.arc(A[0], A[1], 4 + 2 * q.v, 0, 7); lx.fill(); lx.stroke(); }
@@ -586,10 +588,10 @@ function peakLabels(b, F) {
     lx.strokeStyle = '#0e1a23d0'; lx.lineWidth = 3; lx.strokeText(t, X, Y); lx.fillStyle = '#fff'; lx.fillText(t, X, Y);
   }
 }
-const goggle = () => sim() && S.view.startsWith('goggle'), slimHud = () => HUD && S.view === 'goggle', dark = () => HUD || sim() && S.view === 'bare';
+const goggle = () => sim() && S.view.startsWith('goggle'), slimHud = () => HUD && S.view !== 'gogglefull', mono = () => S.view === 'gogglemono', dark = () => HUD || sim() && S.view === 'bare';
 const sim = () => S.mode === 'demo' || S.air.on; /* kein Kamerabild im Hintergrund */
-/* ---------- Skibrille mit Wellenleiter-Display, maßstabsgetreu in Winkeln ---------- */
-const WG = {w: 21, h: 13, right: 20, down: 12, field: 100}; /* Display 21 x 13 Grad, Mitte 20 Grad rechts und 12 Grad unter der Blickmitte; gezeigtes Sichtfeld 100 Grad breit */
+/* ---------- Skibrille mit Folienfeld oben in der Mitte, maßstabsgetreu in Winkeln ---------- */
+const WG = {w: 21, h: 13, right: 0, down: -10, field: 100, rim: 1.12}; /* Display 21 x 13 Grad, Mitte 10 Grad über der Blickmitte; rim: Folie etwas größer als das Bild; gezeigtes Sichtfeld 100 Grad breit */
 const WGX = Math.tan(WG.w / 2 * D), WGY = Math.tan(WG.h / 2 * D);
 const viewF = () => goggle() ? W / 2 / Math.tan(WG.field / 2 * D) : focal();
 let P3 = null, lensTex = null, lensWait = 0;
@@ -646,18 +648,21 @@ function drawLens(b) {
   } finally { [W, H, dpr, CW, CH, PH, lx] = keep; HUD = false; }
 }
 function drawGoggle(F) {
-  if (!P3) { P3 = prog('g', `void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}`, `uniform sampler2D t;uniform vec2 size,half_,lim;uniform float px,F;uniform mat3 m;out vec4 o;
+  if (!P3) { P3 = prog('g', `void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}`, `uniform sampler2D t;uniform vec2 size,half_,lim;uniform float px,F,rim;uniform int foil,mono;uniform mat3 m;out vec4 o;
 void main(){vec2 v=(gl_FragCoord.xy/px-size*.5)/F;
 /* Brillenrahmen mit Aussparung für die Nase */
 vec2 e=v/vec2(lim.x,v.y>0.?lim.y:lim.y*.94);float q=pow(abs(e.x),3.6)+pow(abs(e.y),2.8);vec2 n=(v-vec2(0,-lim.y*1.06))/(vec2(.30,.42)*min(1.,lim.y/.95));q=max(q,1.9-dot(n,n)*.9);
 float fr=smoothstep(.93,1.02,q),shade=smoothstep(.45,1.,q)*.35;
 vec4 c=vec4(vec3(1.,.62,.25)*.05,.10);c=vec4(c.rgb*(1.-shade),c.a+shade*(1.-c.a));
-/* Wellenleiter: Licht addiert sich zur Umgebung, das Glas schluckt etwas davon */
-vec3 d=m*vec3(v,1);vec2 u=d.xy/d.z/half_;if(d.z>0.){vec2 a=abs(u);float in_=step(max(a.x,a.y),1.);vec2 w=fwidth(u);float edge=in_*step(1.,max(a.x+w.x*1.5,a.y+w.y*1.5));c.a+=in_*.13*(1.-c.a);if(in_>0.)c.rgb+=textureLod(t,u*.5+.5,0.).rgb*1.05;c.rgb+=edge*.09;}
+vec3 d=m*vec3(v,1);vec2 u=d.xy/d.z/half_;float on=step(0.,d.z);
+/* Folie: abgerundetes Feld, nur so groß wie die Spiegelung. Erster Durchgang dunkelt die Landschaft ab, zweiter addiert das Licht des Bildes */
+if(foil==1){vec2 b=abs(u*half_)-half_*rim+.02;float k=length(max(b,0.))+min(max(b.x,b.y),0.)-.02;float a=(1.-smoothstep(-.006,.004,k))*on*(1.-fr);vec3 T=mono==1?vec3(.80,.36,.30):vec3(.42,.44,.46);o=vec4(mix(vec3(1),T,a),1);return;}
+vec2 a=abs(u);if(on>0.&&max(a.x,a.y)<1.){vec3 t3=textureLod(t,u*.5+.5,0.).rgb;if(mono==1)t3=vec3(.62,.82,1.)*max(t3.r,max(t3.g,t3.b));c.rgb+=t3*1.05;}
 vec3 foam=mix(vec3(.13,.14,.16),vec3(.035,.04,.05),smoothstep(1.02,1.25,q));o=mix(c,vec4(foam,1),fr);}`); lensTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, lensTex); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); }
   const I = wgBasis({r: [1, 0, 0], u: [0, 1, 0], f: [0, 0, 1]}), u = U.g; gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, cg.width, cg.height); gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.useProgram(P3);
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, lensTex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, lens); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-  gl.uniform1i(u.t, 0); gl.uniform1f(u.px, dpr); gl.uniform1f(u.F, F); gl.uniform2f(u.size, W, H); gl.uniform2f(u.half_, WGX, WGY); gl.uniform2f(u.lim, Math.min(1.35, W / 2 / F * .985), Math.min(1, H / 2 / F * .97)); gl.uniformMatrix3fv(u.m, false, [I.r[0], I.u[0], I.f[0], I.r[1], I.u[1], I.f[1], I.r[2], I.u[2], I.f[2]]); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.uniform1i(u.t, 0); gl.uniform1f(u.px, dpr); gl.uniform1f(u.F, F); gl.uniform1f(u.rim, WG.rim); gl.uniform1i(u.mono, mono() ? 1 : 0); gl.uniform2f(u.size, W, H); gl.uniform2f(u.half_, WGX, WGY); gl.uniform2f(u.lim, Math.min(1.35, W / 2 / F * .985), Math.min(1, H / 2 / F * .97)); gl.uniformMatrix3fv(u.m, false, [I.r[0], I.u[0], I.f[0], I.r[1], I.u[1], I.f[1], I.r[2], I.u[2], I.f[2]]);
+  gl.uniform1i(u.foil, 1); gl.blendFuncSeparate(gl.DST_COLOR, gl.ZERO, gl.ZERO, gl.ONE); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.uniform1i(u.foil, 0); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
 $('lens').onclick = () => $('lens').classList.toggle('big'); $('lens').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('lens').click(); } };
 function draw() {
@@ -787,7 +792,7 @@ function flightTick() { const n = FL.end = Date.now(); if (n - FL.saved > 10000)
 const TH = {on: false, hist: [], dots: [], last: 0, wind: null, core: null, start: 0, turn: 0, avg: 0, gain: 0, sim: null};
 const shift = (p, e, n) => ({lat: p.lat + n / R0 / D, lon: p.lon + e / (R0 * Math.cos(p.lat * D)) / D}), gap = (a, b) => [(a.lon - b.lon) * D * R0 * Math.cos(b.lat * D), (a.lat - b.lat) * D * R0];
 /* Farben wie bei Burnair: Sinken blau bis violett, Steigen gelb über orange bis dunkelrot; starkes Steigen auch größer */
-const climbColor = v => v < -2 ? '#7a4fd0' : v < -.4 ? '#58b4ff' : v < .3 ? '#d5dde2' : v < 1 ? '#ffe04a' : v < 2 ? '#ff9f1c' : v < 3 ? '#f2411b' : '#b0002a';
+const climbColor = v => HUD && mono() ? v < -.4 ? '#444' : v < .3 ? '#777' : v < 1 ? '#aaa' : v < 2 ? '#ccc' : '#fff' : v < -2 ? '#7a4fd0' : v < -.4 ? '#58b4ff' : v < .3 ? '#d5dde2' : v < 1 ? '#ffe04a' : v < 2 ? '#ff9f1c' : v < 3 ? '#f2411b' : '#b0002a';
 const fadeOf = d => { const a = (performance.now() - d.t) / 60000 + d.k, f = S.life / 3; return a < f ? 1 : Math.max(0, 1 - (a - f) / (S.life - f)); };
 const dotPos = d => { const w = S.drift && TH.wind; if (!w) return d; const s = Math.min(1200, (performance.now() - d.t) / 1000) * .6; return {...shift(d, w.e * s, w.n * s), alt: d.alt}; };
 /* Kreis durch die Geschwindigkeiten; gilt nur, wenn genug Richtungen geflogen wurden und die Punkte gut passen */
@@ -864,7 +869,7 @@ function track() {
   const f = S.fix; if (!f || f.alt == null && S.flying) return; const dt = Math.min(3, (performance.now() - f.t) / 1000), q = {lat: f.lat + f.vn * dt / R0 / D, lon: f.lon + f.ve * dt / (R0 * Math.cos(f.lat * D)) / D, alt: hasBaro() && vario.off != null ? vario.h + vario.off : (f.alt || 0) + f.vz * dt};
   const n = S.now, k = n && Math.abs(n.lat - q.lat) < .003 && Math.abs(n.lon - q.lon) < .004 ? .12 : 1; S.now = n ? {lat: n.lat + (q.lat - n.lat) * k, lon: n.lon + (q.lon - n.lon) * k, alt: n.alt + (q.alt - n.alt) * (k === 1 || hasBaro() ? 1 : .05)} : q;
 }
-function bareUI() { const G = goggle(); $('lens').hidden = !G; document.body.classList.toggle('goggle', G); document.body.classList.toggle('flies', S.air.on); $('view3').hidden = !sim(); document.body.classList.toggle('sim', sim()); $('view3').value = S.view; $('stick').hidden = $('lift').hidden = !S.air.on; $('cred').hidden = !sim() || S.view !== 'sat' && S.view !== 'goggle'; }
+function bareUI() { const G = goggle(); $('lens').hidden = !G; document.body.classList.toggle('goggle', G); document.body.classList.toggle('mono', G && mono()); document.body.classList.toggle('flies', S.air.on); $('view3').hidden = !sim(); document.body.classList.toggle('sim', sim()); $('view3').value = S.view; $('stick').hidden = $('lift').hidden = !S.air.on; $('cred').hidden = !sim() || S.view !== 'sat' && S.view !== 'goggle'; }
 $('view3').onchange = e => { S.view = e.target.value; bareUI(); if (goggle() && !document.body.classList.contains('slim')) $('fold').click(); };
 function begin(mode) { S.mode = mode; bareUI(); $('start').hidden = true; $('panel').hidden = false; $('fly').hidden = $('menu').hidden = false; airUI(); go(0, true); cancelAnimationFrame(raf); lastT = 0; loop(); }
 /* iOS: Sensorabfrage nur direkt nach dem Tippen */
@@ -885,7 +890,7 @@ function toMenu() {
   S.ses++; S.mode = null; cancelAnimationFrame(raf); building = false;
   const v = $('video'); if (v.srcObject) v.srcObject.getTracks().forEach(t => t.stop()); v.srcObject = null; if (watch != null) navigator.geolocation.clearWatch(watch); watch = null; if (awake) awake.release().catch(() => {}); awake = null;
   pics.forEach(p => { if (p) { drop(p.cur); drop(p.next); } }); pics.fill(null); pq.length = 0;
-  document.body.classList.remove('goggle', 'flies');
+  document.body.classList.remove('goggle', 'flies', 'mono');
   Object.assign(TH, {on: false, hist: [], dots: [], wind: null, core: null, sim: null}); vario.t = 0; S.kkNow = null; S.kkFall = false; $('toast').hidden = true;
   winds = []; windAt = windTry = 0; windPos = null; windErr = false; windBox = []; $('wList').replaceChildren(); $('wAge').textContent = '';
   mesh = null; hot = []; hotKey = null; hotPts = []; peaks = []; peakKey = ''; peakNote = ''; count = 0;
