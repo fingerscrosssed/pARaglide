@@ -76,7 +76,7 @@ h2{font-size:15px;font-weight:600;color:#b4c4cf;margin:20px 0 8px}
 <div id="view"><video id="video" playsinline muted autoplay></video><canvas id="gl"></canvas><canvas id="lab"></canvas></div>
 <button id="menu" class="b" hidden>‹ Menü</button>
 <button id="fly" class="b" hidden>Aus der Luft</button>
-<select id="view3" aria-label="Untergrund" hidden><option value="sat">Satellit</option><option value="relief">Relief</option><option value="bare">Nur Overlay</option><option value="goggle">Skibrille</option></select>
+<select id="view3" aria-label="Untergrund" hidden><option value="sat">Satellit</option><option value="relief">Relief</option><option value="bare">Nur Overlay</option><option value="goggle">Skibrille</option><option value="gogglefull">Skibrille, volles Overlay</option></select>
 <div id="stick" role="application" aria-label="Steuerknüppel: vor, zurück und Kurven" hidden><i></i></div>
 <div id="lift" hidden><button class="b" data-l="1" aria-label="Steigen">▲</button><button class="b" data-l="-1" aria-label="Sinken">▼</button></div>
 <canvas id="lens" role="button" tabindex="0" aria-label="Displaybild vergrößern" hidden></canvas>
@@ -106,7 +106,7 @@ h2{font-size:15px;font-weight:600;color:#b4c4cf;margin:20px 0 8px}
 <section aria-label="Thermik">
 <div class="row"><label for="thM">Modus</label><select id="thM" class="sel"><option value="auto">Automatisch</option><option value="on">Immer Punkte setzen</option><option value="off">Aus</option></select></div>
 <div class="row"><label for="life">Punktdauer</label><input type="range" id="life" min="3" max="20" step="1"><output id="lifeO" style="white-space:nowrap"></output></div>
-<div class="row"><label class="c" style="flex:1"><input type="checkbox" id="cV">Mit Wind versetzen</label><button class="b p" id="thSim">Thermik testen</button></div>
+<div class="row"><label class="c" style="flex:1"><input type="checkbox" id="cV">Mit Wind versetzen</label><button class="b p" id="thSim">Testflug starten</button></div>
 <small id="thInfo"></small>
 </section>
 <section aria-label="Wind">
@@ -138,7 +138,7 @@ h2{font-size:15px;font-weight:600;color:#b4c4cf;margin:20px 0 8px}
 <script>
 {
 /* bei jeder Änderung hochzählen */
-const VERSION = 14, STAND = '28.12.2026';
+const VERSION = 15, STAND = '28.12.2026';
 const $ = id => document.getElementById(id), D = Math.PI / 180, R0 = 6371000;
 const S = {kk: 'auto', kkNow: null, kkFall: false, th: 'auto', life: 12, drift: false, lat: 80, latOk: false, fovOk: false, cal: false, goal: null, walk: false, ses: 0, cap: 2, mode: null, name: '', eye: null, gps: null, yaw: 0, pitch: 0, fov: 70, cy: null, bias: 0, flying: false, fix: null, now: null, corr: 0, air: {touch: false, turn: 0, tilt: 0, sx: 0, sy: 0, v: 0, w: 0, lift: 0, vl: 0, follow: false, on: false, lat: 0, lon: 0, alt: 0, go: false, sens: false, t: 0}, aligned: false, wch: null, wacc: null, raw: null, sens: null,
   look: {h: 0, p: -2}, err: {h: 0, p: 0}, t: true, s: false, view: 'sat', wind: true, hot: true, peaks: true, relief: true, iso: true, op: .5, align: false, auto: true, locked: false, note: '', rate: 0};
@@ -335,7 +335,7 @@ function picSet(lat, lon, z, km, url, check) {
 }
 const drop = o => { if (o) { o.dead = true; gl.deleteTexture(o.tex); } };
 function satStep() {
-  if (S.view !== 'sat' && S.view !== 'goggle' || !mesh) return; const a = S.air, lat = a.on ? a.lat : mesh.lat, lon = a.on ? a.lon : mesh.lon, r = region(lat, lon);
+  if (S.view !== 'sat' && !S.view.startsWith('goggle') || !mesh) return; const a = S.air, lat = a.on ? a.lat : mesh.lat, lon = a.on ? a.lon : mesh.lon, r = region(lat, lon);
   const want = r ? [[11, 26, EOX], [13, 9, EOX], [14, 5, r, 1], [16, 1.5, r, 1]] : [[11, 26, EOX], [13, 9, EOX], [14, 3.5, EOX], null];
   want.forEach((w, i) => {
     const l = pics[i] || (pics[i] = {cur: null, next: null}); if (!w) { drop(l.cur); drop(l.next); l.cur = l.next = null; return; }
@@ -416,13 +416,13 @@ float l=max(lines(100.,.3)*.2,lines(500.,.6)*.4)*(air==1?1.7:smoothstep(500.,150
 c=over(vec4(mix(vec3(.72,.86,1.),vec3(1.,.95,.78),t),1)*l,c)*near*end;}
 float v=clamp(log2(d)/17.,0.,1.)*255.;e=vec4(floor(v)/255.,fract(v),0,1);}`);
   P2 = prog('b', `void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}`,
-  `uniform sampler2D c,e;uniform int ridge,np;uniform float px,base;uniform vec2 pk[12];uniform ivec2 vp;out vec4 o;
+  `uniform sampler2D c,e;uniform int ridge,np;uniform float px,base;uniform vec2 pk[12];uniform ivec2 vp;uniform vec3 ink;out vec4 o;
 float d(ivec2 p){vec4 v=texelFetch(e,clamp(p,ivec2(0),vp-1),0);return v.a<.5?1e6:exp2((v.r*255.+v.g)/255.*17.);}
 void main(){ivec2 p=ivec2(gl_FragCoord.xy);o=texelFetch(c,p,0);if(ridge==0)return;
 float k=base;for(int i=0;i<np;i++){vec2 q=(gl_FragCoord.xy-pk[i])/px;k=max(k,.6*exp(-dot(q,q)/900.));}
 float a=d(p),m=0.;int w=px>1.5?1:0;
 for(int i=-w;i<=w;i++)for(int j=-w;j<=w;j++){if(i==0&&j==0&&w>0)continue;float n=d(p+ivec2(i,j));if(n>a*1.14+120.)m+=1.;}
-if(w==0&&d(p+ivec2(0,1))>a*1.14+120.)m=3.;m=min(1.,m/3.)*k;o=vec4(m)+o*(1.-m);}`);
+if(w==0&&d(p+ivec2(0,1))>a*1.14+120.)m=3.;m=min(1.,m/3.)*k;o=vec4(ink,1)*m+o*(1.-m);}`);
   vao = gl.createVertexArray(); vbo = gl.createBuffer(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
   gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 28, 12); gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 28, 20);
   const ix = new Uint32Array(AZ * (NR - 1) * 6); let n = 0;
@@ -444,21 +444,21 @@ function size(force) {
 function terrain(b, F, shade) {
   gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, CW, CH); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST);
   gl.clearBufferfv(gl.COLOR, 0, shade === 2 ? [.62, .77, .90, 1] : shade ? [.56, .76, .91, 1] : [0, 0, 0, 0]); gl.clearBufferfv(gl.COLOR, 1, [0, 0, 0, 0]); gl.clearBufferfv(gl.DEPTH, 0, [1]);
-  gl.useProgram(P1); const u = U.a; gl.uniform3fv(u.r, b.r); gl.uniform3fv(u.u, b.u); gl.uniform3fv(u.f, b.f); gl.uniform2f(u.k, 2 * F / W, 2 * F / H); gl.uniform1i(u.shade, +shade); gl.uniform1i(u.air, S.air.on ? 1 : 0); gl.uniform3fv(u.eye, eyeOff()); gl.uniform1f(u.o, dark() ? Math.min(1, S.op * 1.6) : S.op); gl.uniform1f(u.px, dpr); gl.uniform1f(u.relief, S.relief ? 1 : 0); gl.uniform1f(u.iso, S.iso ? S.op * 2 : 0); gl.uniform2f(u.range, mesh.lo, mesh.hi);
+  gl.useProgram(P1); const u = U.a; gl.uniform3fv(u.r, b.r); gl.uniform3fv(u.u, b.u); gl.uniform3fv(u.f, b.f); gl.uniform2f(u.k, 2 * F / W, 2 * F / H); gl.uniform1i(u.shade, +shade); gl.uniform1i(u.air, S.air.on ? 1 : 0); gl.uniform3fv(u.eye, eyeOff()); const L = slimHud() && !shade; gl.uniform1f(u.o, L ? 0 : dark() ? Math.min(1, S.op * 1.6) : S.op); gl.uniform1f(u.px, dpr); gl.uniform1f(u.relief, S.relief && !L ? 1 : 0); gl.uniform1f(u.iso, S.iso && !L ? S.op * 2 : 0); gl.uniform2f(u.range, mesh.lo, mesh.hi);
   [['t', u.tt, u.at], ['s', u.ts, u.as]].forEach(([id, sam, uv], i) => {
     const m = mosaic[id], on = m && m.m === mesh && S[id]; gl.activeTexture(gl.TEXTURE0 + i);
     if (on && m.dirty) { m.dirty = false; const fresh = !m.tex; if (fresh) m.tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, m.tex); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, m.cv); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.generateMipmap(gl.TEXTURE_2D); if (fresh) { gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); } }
     else gl.bindTexture(gl.TEXTURE_2D, on ? m.tex : blank);
     gl.uniform1i(sam, i); gl.uniform4f(uv, on ? m.off[0] : 0, on ? m.off[1] : 0, on ? m.sc[0] : 0, on ? m.sc[1] : 0);
   });
-  const sat = shade === 2 && (S.view === 'sat' || S.view === 'goggle'); gl.uniform1i(u.sat, sat ? pics[3] && pics[3].cur ? 2 : 1 : 0);
+  const sat = shade === 2 && (S.view === 'sat' || S.view.startsWith('goggle')); gl.uniform1i(u.sat, sat ? pics[3] && pics[3].cur ? 2 : 1 : 0);
   for (let i = 0; i < 4; i++) { const m = sat && pics[i] && pics[i].cur; gl.activeTexture(gl.TEXTURE2 + i); gl.bindTexture(gl.TEXTURE_2D, m ? m.tex : blank); gl.uniform1i(u['i' + i], 2 + i);
     if (m && m.dirty && performance.now() - m.mip > 350) { m.dirty = false; m.mip = performance.now(); gl.generateMipmap(gl.TEXTURE_2D); }
     if (m) gl.uniform4f(u['a' + i], (mesh.X0 * m.n - m.x0) * 256 / m.w, (mesh.Y0 * m.n - m.y0) * 256 / m.h, m.n / 4096 * 256 / m.w, m.n / 4096 * 256 / m.h); else gl.uniform4f(u['a' + i], 0, 0, 0, 0); }
   gl.bindVertexArray(vao); gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, 0); gl.bindVertexArray(null);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.disable(gl.DEPTH_TEST); if (!shade) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); }
   gl.useProgram(P2); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tc); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, td);
-  gl.uniform1i(U.b.c, 0); gl.uniform1i(U.b.e, 1); gl.uniform1i(U.b.ridge, !shade && (S.iso || S.align) ? 1 : 0); gl.uniform1f(U.b.px, dpr); gl.uniform2i(U.b.vp, CW, CH); gl.uniform1f(U.b.base, S.align ? .4 : Math.min(.9, (dark() ? .5 : .1) * S.op * 2));
+  gl.uniform1i(U.b.c, 0); gl.uniform1i(U.b.e, 1); gl.uniform1i(U.b.ridge, !shade && (S.iso || S.align || L) ? 1 : 0); gl.uniform1f(U.b.px, dpr); gl.uniform2i(U.b.vp, CW, CH); gl.uniform3fv(U.b.ink, L ? [.49, 1, .66] : [1, 1, 1]); gl.uniform1f(U.b.base, L ? .9 : S.align ? .4 : Math.min(.9, (dark() ? .5 : .1) * S.op * 2));
   if (!shade) { const v = summits(b, F).slice(0, 12), a = new Float32Array(24); v.forEach((q, i) => { a[i * 2] = q.x * dpr; a[i * 2 + 1] = CH - q.y * dpr; }); gl.uniform1i(U.b.np, v.length); gl.uniform2fv(U.b['pk[0]'], a); }
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
@@ -543,10 +543,10 @@ function findHot() {
 }
 /* zu wenig Daten für diese Jahreszeit: gleiche Tageszeit übers ganze Jahr */
 function kkCheck() { if (S.kk === 'auto' && !S.kkFall && hotKey && hotKey === mosaic.t && hot.length < 3) { S.kkFall = true; layers(); } }
-function columns(b, F) {
+function columns(b, F, only) {
   hotPts = [];
   if (!S.hot || !hot.length || hotKey.m !== mesh) return; const o = eyeOff(), key = o.map(v => Math.round(v / 25)).join(), pr = p => { const q = [p[0] - o[0], p[1] - o[1], p[2] - o[2]], z = dot(b.f, q); return [W / 2 + dot(b.r, q) / z * F, H / 2 - dot(b.u, q) / z * F, z]; };
-  const l = hot.map(q => ({q, d: Math.hypot(q.e - o[0], q.n - o[1])})).sort((a, c) => c.d - a.d), taken = [];
+  const l = (only ? [only] : hot).map(q => ({q, d: Math.hypot(q.e - o[0], q.n - o[1])})).sort((a, c) => c.d - a.d), taken = [];
   for (const {q, d} of l) {
     /* tiefster sichtbarer Punkt der Säule: dahinterliegende Säulen beginnen erst am Grat davor */
     if (q.key !== key) { q.key = key; let lo = 0, hi = 5000; if (sees(o, [q.e, q.n, q.z + 12])) hi = 0; else if (!sees(o, [q.e, q.n, q.z + hi])) hi = -1; else for (let k = 0; k < 9; k++) { const m = (lo + hi) / 2; if (sees(o, [q.e, q.n, q.z + m])) hi = m; else lo = m; } q.from = hi; }
@@ -560,7 +560,7 @@ function columns(b, F) {
     if (q.from === 0 && n0 >= c) { lx.fillStyle = '#ff542e'; lx.strokeStyle = '#fff'; lx.lineWidth = 1.5; lx.beginPath(); lx.arc(A[0], A[1], 4 + 2 * q.v, 0, 7); lx.fill(); lx.stroke(); }
     if (n0 >= c && A[0] > 0 && A[0] < W && A[1] > (HUD ? 14 : 112) && A[1] < H - PH) taken.push({q, d, x: A[0], y: A[1]});
   }
-  hotPts = taken;
+  hotPts = taken; if (only) return;
   /* beschriftet werden nur die drei stärksten im Bild */
   lx.font = '600 13px system-ui,sans-serif'; lx.textBaseline = 'middle'; lx.lineJoin = 'round'; const put = [];
   for (const {q, d, x, y} of taken.sort((a, c) => a.q.rank - c.q.rank)) { if (put.length >= 3) break; const dz = o[2] - q.z, gz = d / Math.max(1, dz), t = `Nr. ${q.rank}, ${(d / 1000).toFixed(1).replace('.', ',')} km` + (!S.flying || S.air.on && !S.air.follow ? '' : dz < 30 ? ', liegt höher' : gz > 30 ? ', außer Reichweite' : `, Gleitzahl ${gz.toFixed(1).replace('.', ',')}`), w = lx.measureText(t).width, X = x + 12 + w > W - 6 ? x - 12 - w : x + 12; if (blocked(X, y - 10, w, 20) || put.some(p => Math.abs(p[1] - y) < 20 && X < p[0] + p[2] && p[0] < X + w)) continue; put.push([X, y, w]); lx.strokeStyle = '#0e1a23d0'; lx.lineWidth = 3; lx.strokeText(t, X, y); lx.fillStyle = '#ffd9cc'; lx.fillText(t, X, y); }
@@ -586,7 +586,7 @@ function peakLabels(b, F) {
     lx.strokeStyle = '#0e1a23d0'; lx.lineWidth = 3; lx.strokeText(t, X, Y); lx.fillStyle = '#fff'; lx.fillText(t, X, Y);
   }
 }
-const goggle = () => sim() && S.view === 'goggle', dark = () => HUD || sim() && S.view === 'bare';
+const goggle = () => sim() && S.view.startsWith('goggle'), slimHud = () => HUD && S.view === 'goggle', dark = () => HUD || sim() && S.view === 'bare';
 const sim = () => S.mode === 'demo' || S.air.on; /* kein Kamerabild im Hintergrund */
 /* ---------- Skibrille mit Wellenleiter-Display, maßstabsgetreu in Winkeln ---------- */
 const WG = {w: 21, h: 13, right: 20, down: 12, field: 100}; /* Display 21 x 13 Grad, Mitte 20 Grad rechts und 12 Grad unter der Blickmitte; gezeigtes Sichtfeld 100 Grad breit */
@@ -597,11 +597,51 @@ function wgBasis(b) {
   const c = Math.cos(WG.right * D), s = Math.sin(WG.right * D), k = Math.cos(WG.down * D), q = Math.sin(WG.down * D), f1 = mix(b.f, b.r, c, s), r = mix(b.r, b.f, c, -s); return {r, f: mix(f1, b.u, k, -q), u: mix(b.u, f1, k, q)};
 }
 /* Displaybild wie auf der Hardware: 640 Pixel breit, Schwarz bleibt durchsichtig */
+/* Flugwerte für das Display. Echtflug und Testflug aus thermalStep, freies Fliegen mit dem Knüppel aus FL.hist */
+function flightData() {
+  const o = eyeOff(), a = S.air, now = performance.now(), real = S.flying && (!a.on || a.follow) && !TH.sim, l = real || TH.sim ? TH.hist : a.on ? FL.hist : [], h = l[l.length - 1], w = TH.wind;
+  const r = {msl: o[2] + mesh.eye, agl: Math.max(0, o[2] - ground(o[0], o[1])), v: null, gs: null, gl: null, time: null, wind: w && now - w.t < 18e5 ? w : null};
+  if (h) { r.v = h.v; r.gs = h.s; const k = l.filter(q => h.t - q.t < 15000), V = k.reduce((x, q) => x + q.v, 0) / k.length, G = k.reduce((x, q) => x + q.s, 0) / k.length; if (V < -.2 && k.length > 4 && G / -V < 60) r.gl = G / -V; }
+  if (real) r.time = FL.t0 ? (Date.now() - FL.t0) / 1000 : null; else if (TH.sim) r.time = (now - TH.sim.t0) / 1000; else if (a.on) r.time = (now - a.t0) / 1000;
+  return r;
+}
+const clock = s => { s = Math.max(0, Math.floor(s)); const p = n => String(n).padStart(2, '0'), h = Math.floor(s / 3600); return h ? `${h}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}` : `${Math.floor(s / 60)}:${p(s % 60)}`; };
+/* große weiße Zahl, kleine grüne Einheit; schwarzer Rand bleibt im Display durchsichtig und hält Linien fern */
+function num(t, unit, x, y, size, right) {
+  const A = `700 ${size}px system-ui,sans-serif`, B = '600 13px system-ui,sans-serif'; lx.font = A; const w = lx.measureText(t).width; lx.font = B; const u = unit ? lx.measureText(unit).width + 4 : 0; if (right) x -= w + u;
+  lx.textBaseline = 'alphabetic'; lx.lineJoin = 'round'; lx.strokeStyle = '#000'; lx.lineWidth = 5; for (const [f, s, X, c] of [[A, t, x, '#fff'], [B, unit, x + w + 4, '#7dffa8']]) if (s) { lx.font = f; lx.strokeText(s, X, y); lx.fillStyle = c; lx.fillText(s, X, y); } return x;
+}
+/* der nächste lohnende Hotspot; bleibt gewählt, bis ein anderer deutlich besser liegt */
+let aim1 = null;
+function pickHot(o) {
+  if (!S.hot || !hot.length || hotKey.m !== mesh) return aim1 = null; const l = S.flying || TH.sim ? TH.hist : [], co = l.length ? l[l.length - 1].c : courseOf(overlay()) / D; const sc = q => { const d = Math.hypot(q.e - o[0], q.n - o[1]), dz = o[2] - q.z; return d < 400 ? 1e9 : d / (.4 + q.v) * (1 + Math.abs(wrap(Math.atan2(q.e - o[0], q.n - o[1]) / D - co)) / 120) * (away() && (dz < 60 || d / dz > 9) ? 4 : 1); };
+  let b = hot[0], k = sc(b); for (const q of hot) { const c = sc(q); if (c < k) { b = q; k = c; } } if (!hot.includes(aim1) || sc(aim1) > k * 1.3) aim1 = b; return aim1;
+}
+function leanDraw(b, F) {
+  lx.setTransform(dpr, 0, 0, dpr, 0, 0); hotPts = []; windBox = []; const f = flightData(), now = performance.now(), live = S.mode === 'live' && S.flying && !TH.sim && (!S.air.on || S.air.follow), msl = Math.round(f.msl) + '';
+  /* Hinweis geht vor */
+  const gone = live && now - S.fix.t > 6000, old = live && now - (S.fix.altT || 0) > 10000;
+  if (gone || old) { lx.strokeStyle = lx.fillStyle = '#ffd23f'; lx.lineWidth = 4; lx.lineJoin = 'round'; lx.beginPath(); lx.moveTo(160, 18); lx.lineTo(186, 62); lx.lineTo(134, 62); lx.closePath(); lx.stroke(); lx.fillRect(158, 32, 4, 15); lx.fillRect(158, 51, 4, 4);
+    lx.textAlign = 'center'; lx.textBaseline = 'alphabetic'; lx.font = '700 28px system-ui,sans-serif'; lx.fillStyle = '#fff'; lx.fillText(gone ? 'Kein GPS' : 'Keine GPS-Höhe', 160, 98); lx.font = '600 15px system-ui,sans-serif'; lx.fillStyle = '#ffd23f'; lx.fillText(gone ? 'Alle Werte sind veraltet' : 'Höhe ist veraltet', 160, 120); lx.textAlign = 'left'; num(msl, 'm MSL, zuletzt', 8, H - 9, 20); return; }
+  /* Thermik: beim Steigen oder Kreisen */
+  const h = TH.hist[TH.hist.length - 1]; if (TH.on && (TH.avg > .2 || Math.abs(TH.turn) > 200)) TH.up = now;
+  if (TH.on && h && now - (TH.up || -1e9) < 8000) { const R1 = 86; radarMap(h, W - R1 - 6, H / 2, R1); num(sgn(h.v), '', 6, 56, 50); num('', 'm/s', 6, 75, 13); num('Ø ' + sgn(TH.avg), 'm/s', 8, 108, 20); num((TH.gain >= 0 ? '+' : '−') + Math.abs(Math.round(TH.gain)), 'm', 8, 138, 20); num(msl, 'm MSL', 8, H - 9, 20); return; }
+  /* Standardbildschirm */
+  const o = eyeOff(), q = pickHot(o);
+  if (q) { columns(b, F, q); const v = [q.e - o[0], q.n - o[1], q.z - o[2]], z = dot(b.f, v), x = W / 2 + dot(b.r, v) / z * F, y = H / 2 - dot(b.u, v) / z * F, d = Math.hypot(v[0], v[1]), t = (d / 1000).toFixed(1).replace('.', ',');
+    if (z > 20 && x > 0 && x < W) { const Y = Math.max(66, Math.min(H - 62, y + 5)); num(t, 'km', x > W - 80 ? x - 12 : x + 12, Y, 17, x > W - 80); }
+    else { const a = wrap(Math.atan2(v[0], v[1]) / D - headOf(b)), r = a > 0, X = r ? W - 8 : 8, s = r ? -1 : 1; lx.fillStyle = '#ff6a3d'; lx.beginPath(); lx.moveTo(X, 92); lx.lineTo(X + 13 * s, 82); lx.lineTo(X + 13 * s, 102); lx.closePath(); lx.fill(); num(t, `km, ${Math.round(Math.abs(a))}°`, X + 19 * s, 98, 17, r); } }
+  const no = '–'; num(f.v == null ? no : sgn(f.v), 'm/s', 8, 32, 32); num(f.time == null ? no : clock(f.time), '', 160 - (f.time == null ? 6 : f.time < 600 ? 19 : f.time < 3600 ? 25 : 35), 26, 20); num('', 'Flugzeit', 131, 42, 13);
+  const w = f.wind, k = w ? Math.hypot(w.e, w.n) * 3.6 : 0, x = num(w ? Math.round(k) + '' : no, 'km/h', W - 8, 28, 24, true), from = w ? (Math.atan2(-w.e, -w.n) / D + 360) % 360 : 0, age = w ? (now - w.t) / 60000 : 0;
+  if (w && k >= 2) { /* Pfeil zeigt, wohin der Wind weht; oben = von dir weg */ lx.save(); lx.translate(x - 16, 19); lx.rotate((from + 180 - headOf(b)) * D); lx.beginPath(); lx.moveTo(0, -13); lx.lineTo(9, 10); lx.lineTo(0, 5); lx.lineTo(-9, 10); lx.closePath(); lx.strokeStyle = '#000'; lx.lineWidth = 4; lx.stroke(); lx.fillStyle = '#6fd3ff'; lx.fill(); lx.restore(); }
+  num('', !w || k < 2 ? 'Wind' : age < 2 ? 'Wind aus ' + compass8(from) : `${compass8(from)}, vor ${Math.round(age)} min`, W - 8, 44, 13, true);
+  num(msl, 'm MSL', 8, H - 33, 22); num(Math.round(f.agl) + '', 'm AGL', 8, H - 9, 22); num(f.gs == null ? no : Math.round(f.gs * 3.6) + '', 'km/h GS', W - 8, H - 33, 22, true); num(f.gl == null ? no : f.gl.toFixed(1).replace('.', ','), 'Gleitzahl', W - 8, H - 9, 22, true);
+}
 function drawLens(b) {
   const keep = [W, H, dpr, CW, CH, PH, lx], q = Math.min(2, cg.width / 320, cg.height / 198), hh = Math.round(320 * WGY / WGX); W = 320; H = hh; dpr = q; CW = Math.round(320 * q); CH = Math.round(hh * q); PH = 6; HUD = true; lx = lensX;
   try {
     if (lens.width !== CW || lens.height !== CH) { lens.width = CW; lens.height = CH; }
-    const d = wgBasis(b), F = 160 / WGX; terrain(d, F, false); lx.setTransform(1, 0, 0, 1, 0, 0); lx.fillStyle = '#000'; lx.fillRect(0, 0, CW, CH); lx.drawImage(cg, 0, cg.height - CH, CW, CH, 0, 0, CW, CH); labels(d, F);
+    const d = wgBasis(b), F = 160 / WGX; terrain(d, F, false); lx.setTransform(1, 0, 0, 1, 0, 0); lx.fillStyle = '#000'; lx.fillRect(0, 0, CW, CH); lx.drawImage(cg, 0, cg.height - CH, CW, CH, 0, 0, CW, CH); if (slimHud()) { leanDraw(d, F); return; } labels(d, F);
     const o = eyeOff(), t = `${Math.round(o[2] + mesh.eye)} m` + (S.air.on ? `, ${Math.round(o[2] - ground(o[0], o[1]))} über Grund` : ''); lx.font = '600 13px system-ui,sans-serif'; lx.textBaseline = 'alphabetic'; lx.fillStyle = '#7dffa8'; lx.fillText(t, W - lx.measureText(t).width - 7, H - 8);
   } finally { [W, H, dpr, CW, CH, PH, lx] = keep; HUD = false; }
 }
@@ -711,16 +751,17 @@ function onPos(p) {
   if (l) { const dt = (t - l.t) / 1000, e = (f.lon - l.lon) * D * R0 * Math.cos(f.lat * D), n = (f.lat - l.lat) * D * R0; if (v == null || v < 0) v = dt < 10 && dt > .3 ? Math.hypot(e, n) / dt : 0; if (h == null || isNaN(h) || h < 0) h = Math.atan2(e, n) / D;  }
   v = v || 0; f.v = v; if (v > 1.5) { f.ve = Math.sin(h * D) * v; f.vn = Math.cos(h * D) * v; }
   if (alt != null) { if (hasBaro()) { const d = alt - vario.h; vario.off = vario.off == null ? d : vario.off + (d - vario.off) * .03; } else { if (vario.src === 'baro') { vario.src = 'gps'; vario.t = 0; } varioStep(alt, t, Math.max(2, Math.min(60, c.altitudeAccuracy ** 2 / 6)), .5); } f.vz = vario.v; }
-  S.fix = f; if (alt == null && l) f.alt = l.alt;
+  f.run = v > 4 ? l && l.run || Date.now() : 0; f.altT = alt != null ? t : l ? l.altT : 0; S.fix = f; if (alt == null && l) f.alt = l.alt;
   if (mesh) {
     const g = ground((f.lon - mesh.lon) * D * R0 * Math.cos(mesh.lat * D), (f.lat - mesh.lat) * D * R0) + mesh.eye, up = f.alt != null ? f.alt - g : 0; f.ground = g;
-    f.air = up > 40 && v > 4 ? f.air + 1 : 0; f.slow = up < 30 && v < 3 || v < 1.2 ? f.slow + 1 : 0;
-    if (!S.flying && f.air >= 3) { S.flying = true; S.now = null; frames.length = 0; } else if (S.flying && f.slow >= 10) { S.flying = false; frames.length = 0; }
+    f.air = up > 40 && v > 4 ? f.air + 1 : 0; f.slow = up < 30 && v < 3 || up < 60 && v < 1.2 ? f.slow + 1 : 0;
+    if (!S.flying && f.air >= 3) { S.flying = true; S.now = null; frames.length = 0; takeoff(f.run); } else if (S.flying && f.slow >= 10) { S.flying = false; frames.length = 0; }
     f.go = v > 1.2 ? Math.min(5, (l ? l.go || 0 : 0) + 1) : v < .6 ? Math.max(0, (l ? l.go || 0 : 0) - 1) : l ? l.go || 0 : 0; if (!S.walk && f.go >= 3) S.walk = true; else if (S.walk && f.go === 0) S.walk = false;
     /* am Boden: Abweichung der GPS-Höhe vom Gelände lernen (Android meldet eine andere Bezugshöhe als iPhones) */
     if (!S.flying && v < 1.5 && c.altitude != null && c.altitudeAccuracy <= 15 && c.accuracy <= 20) { const d = c.altitude - g - 1.5; if (Math.abs(d) < 80) { S.corr += (d - S.corr) * .05; if ((S.nSave = (S.nSave || 0) + 1) % 20 === 0) save(); } }
   }
   if (S.flying && f.alt != null && !TH.sim) thermalStep({t, lat: f.lat, lon: f.lon, alt: hasBaro() && vario.off != null ? vario.h + vario.off : f.alt, v: hasBaro() ? vario.v : f.vz, c: Math.atan2(f.ve, f.vn) / D, s: v, ve: f.ve, vn: f.vn}); else if (!S.flying && !TH.sim) TH.on = false;
+  if (S.flying) flightTick();
   const far = moved(f.lat, f.lon); if (!S.air.on && !building && t > (S.retry || 0) && far > (S.flying ? 2500 : S.walk ? 1200 : Math.max(60, c.accuracy))) build(f.lat, f.lon, f.alt);
 }
 /* Steigen und Höhe. Quelle ist ein Barometer, falls angeschlossen, sonst GPS. Kalman-Filter mit Höhe und Steigen. */
@@ -739,20 +780,30 @@ const baroPort = +new URLSearchParams(location.search).get('baro');
 if (baroPort) { const link = () => { try { const w = new WebSocket('ws://localhost:' + baroPort); w.onmessage = e => { try { const d = JSON.parse(e.data); pressure(typeof d === 'number' ? d : d.hPa); } catch {} }; w.onclose = () => setTimeout(link, 3000); } catch {} }; link(); }
 
 /* ---------- Thermikmodus ---------- */
+/* Flugzeit übersteht ein Neuladen der Seite und kurze Unterbrechungen bis 3 Minuten */
+const FL = {t0: 0, end: 0, hist: [], last: null, saved: 0}; try { const o = JSON.parse(localStorage.getItem('thermikthorsten-flug') || '{}'); if (o.t0 > 0 && o.end >= o.t0) { FL.t0 = o.t0; FL.end = o.end; } } catch {}
+function takeoff(run) { const n = Date.now(); if (TH.sim) simThermal(false); if (!FL.t0 || n - FL.end > 180000) { FL.t0 = run || n; Object.assign(TH, {on: false, hist: [], dots: [], wind: null, core: null}); } FL.end = n; FL.saved = 0; }
+function flightTick() { const n = FL.end = Date.now(); if (n - FL.saved > 10000) { FL.saved = n; try { localStorage.setItem('thermikthorsten-flug', JSON.stringify({t0: FL.t0, end: n})); } catch {} } }
 const TH = {on: false, hist: [], dots: [], last: 0, wind: null, core: null, start: 0, turn: 0, avg: 0, gain: 0, sim: null};
 const shift = (p, e, n) => ({lat: p.lat + n / R0 / D, lon: p.lon + e / (R0 * Math.cos(p.lat * D)) / D}), gap = (a, b) => [(a.lon - b.lon) * D * R0 * Math.cos(b.lat * D), (a.lat - b.lat) * D * R0];
 /* Farben wie bei Burnair: Sinken blau bis violett, Steigen gelb über orange bis dunkelrot; starkes Steigen auch größer */
 const climbColor = v => v < -2 ? '#7a4fd0' : v < -.4 ? '#58b4ff' : v < .3 ? '#d5dde2' : v < 1 ? '#ffe04a' : v < 2 ? '#ff9f1c' : v < 3 ? '#f2411b' : '#b0002a';
 const fadeOf = d => { const a = (performance.now() - d.t) / 60000 + d.k, f = S.life / 3; return a < f ? 1 : Math.max(0, 1 - (a - f) / (S.life - f)); };
 const dotPos = d => { const w = S.drift && TH.wind; if (!w) return d; const s = Math.min(1200, (performance.now() - d.t) / 1000) * .6; return {...shift(d, w.e * s, w.n * s), alt: d.alt}; };
+/* Kreis durch die Geschwindigkeiten; gilt nur, wenn genug Richtungen geflogen wurden und die Punkte gut passen */
+function windFit(l, need, tol) {
+  l = l.filter(q => q.s > .3); const n = l.length; if (n < 12) return null; let sx = 0, sy = 0; for (const q of l) { sx += q.ve; sy += q.vn; } const X = sx / n, Y = sy / n; let uu = 0, vv = 0, uv = 0, uz = 0, vz = 0;
+  for (const q of l) { const u = q.ve - X, v = q.vn - Y, z = u * u + v * v; uu += u * u; vv += v * v; uv += u * v; uz += u * z; vz += v * z; }
+  const det = uu * vv - uv * uv; if (det < 1e-3) return null; const e = (uz * vv - vz * uv) / det / 2, m = (vz * uu - uz * uv) / det / 2, air = Math.sqrt((uu + vv) / n + e * e + m * m), c = {e: e + X, n: m + Y}; if (air < 6 || air > 20 || Math.hypot(c.e, c.n) > 15) return null;
+  let q2 = 0; const bin = new Set(); for (const q of l) { const a = q.ve - c.e, b = q.vn - c.n; q2 += (Math.hypot(a, b) - air) ** 2; bin.add(Math.floor((Math.atan2(a, b) / Math.PI + 1) * 3.9999)); } return bin.size >= need && Math.sqrt(q2 / n) < tol ? c : null;
+}
 /* einmal pro Sekunde: Ort, Höhe, Steigen und Geschwindigkeit über Grund */
 function thermalStep(p) {
   const H = TH.hist, t = p.t; H.push(p); while (H.length && t - H[0].t > 90000) H.shift(); const since = s => H.filter(q => t - q.t <= s * 1000), mean = l => l.reduce((a, q) => a + q.v, 0) / Math.max(1, l.length);
   let turn = 0; const r = since(30); for (let i = 1; i < r.length; i++) if (r[i].s > 1.5 && r[i - 1].s > 1.5) turn += wrap(r[i].c - r[i - 1].c); TH.turn = turn; const circling = Math.abs(turn) > 270;
   TH.avg = mean(since(circling ? Math.min(30, Math.max(12, 360 / (Math.abs(turn) / 30))) : 10));
   /* Wind aus dem Kreisen: Geschwindigkeiten über Grund liegen auf einem Kreis um den Windvektor */
-  if (circling && r.length >= 12) { let sx = 0, sy = 0; for (const q of r) { sx += q.ve; sy += q.vn; } const n = r.length, mx_ = sx / n, my_ = sy / n; let uu = 0, vv = 0, uv = 0, uz = 0, vz = 0; for (const q of r) { const u = q.ve - mx_, v = q.vn - my_, z = u * u + v * v; uu += u * u; vv += v * v; uv += u * v; uz += u * z; vz += v * z; }
-    const det = uu * vv - uv * uv; if (det > 1e-3) { const e = (uz * vv - vz * uv) / det / 2 + mx_, m = (vz * uu - uz * uv) / det / 2 + my_, air = Math.sqrt(((uu + vv) / n) + (e - mx_) ** 2 + (m - my_) ** 2); if (air > 5 && air < 20 && Math.hypot(e, m) < 15) { const w = TH.wind, k = w ? .15 : 1; TH.wind = {e: w ? w.e + (e - w.e) * k : e, n: w ? w.n + (m - w.n) * k : m, t}; } } }
+  const fit = circling ? windFit(r, 6, 2.5) : windFit(since(75), 5, 1.1); if (fit) { const w = TH.wind, k = !w || t - w.t > 6e5 ? 1 : circling ? .15 : .06; TH.wind = {e: w ? w.e + (fit.e - w.e) * k : fit.e, n: w ? w.n + (fit.n - w.n) * k : fit.n, t}; }
   if (S.th === 'off') { TH.on = false; return; }
   const a6 = mean(since(6)), ready = H.length >= 6;
   if (!TH.on && ready && (a6 > .4 || S.th === 'on')) { TH.on = true; TH.start = t; TH.alt0 = Math.min(...since(10).map(q => q.alt)); TH.last = t - 10000; TH.core = null; }
@@ -779,28 +830,34 @@ function drawDots(b, F) {
 }
 /* kleine Draufsicht, Flugrichtung oben */
 let radarY = 150;
-function drawRadar() {
-  const h = TH.hist[TH.hist.length - 1]; if (!TH.on || !h) return; const R1 = 68, X = 12 + R1, Y = (HUD ? 6 : radarY) + R1, c = TH.core, dc = c ? Math.hypot(...gap(c, h)) : 0, span = Math.max(90, Math.min(260, dc * 1.5)), k = R1 / span, cs = Math.cos(h.c * D), sn = Math.sin(h.c * D), at = p => { const g = gap(p, h); return [X + (g[0] * cs - g[1] * sn) * k, Y - (g[0] * sn + g[1] * cs) * k]; };
-  lx.save(); lx.beginPath(); lx.arc(X, Y, R1, 0, 7); lx.fillStyle = '#0e1a23d8'; lx.fill(); lx.strokeStyle = '#ffffff60'; lx.lineWidth = 1.5; lx.stroke(); lx.clip();
+function radarMap(h, X, Y, R1) {
+  const c = TH.core, dc = c ? Math.hypot(...gap(c, h)) : 0, span = Math.max(90, Math.min(260, dc * 1.5)), k = R1 / span, cs = Math.cos(h.c * D), sn = Math.sin(h.c * D), at = p => { const g = gap(p, h); return [X + (g[0] * cs - g[1] * sn) * k, Y - (g[0] * sn + g[1] * cs) * k]; };
+  lx.save(); lx.beginPath(); lx.arc(X, Y, R1, 0, 7); lx.fillStyle = slimHud() ? '#000' : '#0e1a23d8'; lx.fill(); lx.strokeStyle = '#ffffff60'; lx.lineWidth = 1.5; lx.stroke(); lx.clip();
   for (const d of TH.dots) { const f = fadeOf(d) * (Math.abs(d.alt - h.alt) > 120 ? .35 : 1); if (f <= 0) continue; const p = at(dotPos(d)); lx.globalAlpha = f; lx.fillStyle = climbColor(d.v); lx.beginPath(); lx.arc(p[0], p[1], d.v > 2 ? 5.5 : d.v > 1 ? 4.5 : 3.2, 0, 7); lx.fill(); } lx.globalAlpha = 1;
   if (c) { const p = at(c); lx.strokeStyle = '#4dff88'; lx.lineWidth = 2.5; lx.setLineDash(c.sure ? [] : [5, 4]); lx.beginPath(); lx.arc(p[0], p[1], Math.max(8, 22 * k), 0, 7); lx.stroke(); lx.setLineDash([]); }
   lx.fillStyle = '#fff'; lx.beginPath(); lx.moveTo(X, Y - 10); lx.lineTo(X + 7, Y + 8); lx.lineTo(X, Y + 4); lx.lineTo(X - 7, Y + 8); lx.closePath(); lx.fill(); lx.restore();
-  const f = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1).replace('.', ','), x = X + R1 + 10; lx.textBaseline = 'alphabetic'; lx.lineJoin = 'round'; lx.strokeStyle = '#0e1a23e0';
+}
+const sgn = v => { const t = Math.abs(v).toFixed(1).replace('.', ','); return (t === '0,0' ? '' : v > 0 ? '+' : '−') + t; };
+function drawRadar() {
+  const h = TH.hist[TH.hist.length - 1]; if (!TH.on || !h) return; const R1 = 68, X = 12 + R1, Y = (HUD ? 6 : radarY) + R1; radarMap(h, X, Y, R1);
+  const f = sgn, x = X + R1 + 10; lx.textBaseline = 'alphabetic'; lx.lineJoin = 'round'; lx.strokeStyle = '#0e1a23e0';
   for (const [t, font, y, col, w] of [[f(h.v), '700 34px system-ui,sans-serif', Y - 12, '#fff', 5], ['m/s', '600 13px system-ui,sans-serif', Y + 4, '#dbe6ec', 3], [`Ø ${f(TH.avg)}`, '600 16px system-ui,sans-serif', Y + 26, '#fff', 4], [`${TH.gain >= 0 ? '+' : '−'}${Math.abs(Math.round(TH.gain))} m`, '600 16px system-ui,sans-serif', Y + 47, '#fff', 4]]) { lx.font = font; lx.lineWidth = w; lx.strokeText(t, x, y); lx.fillStyle = col; lx.fillText(t, x, y); }
 }
 /* Übungsthermik für die Simulation: 3 m/s im Kern, der Pilot kreist und zentriert langsam nach */
 function simThermal(on) {
-  if (!on) { TH.sim = null; TH.on = false; TH.core = null; thUI(); return; } if (!S.air.on) airOn(); const a = S.air, c = phone() ? courseOf(overlay()) / D : S.look.h, h = c * D; loose(); a.go = false; TH.hist = [];
-  TH.sim = {c, core: shift(a, Math.sin(h) * 130 + Math.cos(h) * 45, Math.cos(h) * 130 - Math.sin(h) * 45), v: -1, t: 0, a0: a.alt, w: {e: 2.2, n: 1.1}}; thUI();
+  if (!on) { TH.sim = null; TH.on = false; TH.core = null; TH.wind = null; FL.hist = []; FL.last = null; thUI(); return; } if (!S.air.on) airOn(); const a = S.air, c = phone() ? courseOf(overlay()) / D : S.look.h, h = c * D; loose(); a.go = false; Object.assign(TH, {hist: [], wind: null, up: 0});
+  TH.sim = {c, core: shift(a, Math.sin(h) * 330 + Math.cos(h) * 45, Math.cos(h) * 330 - Math.sin(h) * 45), v: -1, t: 0, t0: performance.now(), a0: null, out: null, w: {e: 2.2, n: 1.1}}; thUI();
 }
 function simStep(dt) {
   const s = TH.sim, a = S.air; if (!s) return; if (a.sx || a.sy || a.lift) { simThermal(false); return; }
-  s.core = shift(s.core, s.w.e * .7 * dt, s.w.n * .7 * dt); const g = gap(a, s.core), d2 = g[0] * g[0] + g[1] * g[1], v = -1.1 + 4.3 * Math.exp(-d2 / 6500) + (Math.random() - .5) * .3, up = v - s.v; s.v += up * Math.min(1, dt * 1.5);
-  const rate = s.c0 || s.v > .3 ? (s.c0 = 1, up > .12 ? 13 : up < -.12 ? 24 : 18) : 0; s.c = wrap(s.c + rate * dt); if (phone()) a.turn = wrap(a.turn + rate * dt); else S.look.h = wrap(S.look.h + rate * dt);
-  const h = s.c * D, ve = Math.sin(h) * 10 + s.w.e, vn = Math.cos(h) * 10 + s.w.n; Object.assign(a, shift(a, ve * dt, vn * dt)); a.alt += s.v * dt; s.t += dt; if (s.t >= 1) { s.t = 0; thermalStep({t: performance.now(), lat: a.lat, lon: a.lon, alt: a.alt, v: s.v, c: Math.atan2(ve, vn) / D, s: Math.hypot(ve, vn), ve, vn}); altUI(); } if (a.alt > s.a0 + 700) simThermal(false);
+  s.core = shift(s.core, s.w.e * .7 * dt, s.w.n * .7 * dt); const g = gap(a, s.core), d2 = g[0] * g[0] + g[1] * g[1], v = -1.1 + (s.out == null ? 4.3 * Math.exp(-d2 / 6500) : 0) + (Math.random() - .5) * .3, up = v - s.v; s.v += up * Math.min(1, dt * 1.5);
+  /* nach 250 m Gewinn abfliegen, dorthin, wo am meisten Platz ist */
+  if (s.c0 && s.a0 == null) s.a0 = a.alt; if (s.out == null && s.a0 != null && a.alt > s.a0 + 250) { const o = eyeOff(); let k = 1e9; for (let i = 0; i < 16; i++) { let m = -1e9; for (let d = 300; d <= 3000; d += 300) m = Math.max(m, ground(o[0] + Math.sin(i * 22.5 * D) * d, o[1] + Math.cos(i * 22.5 * D) * d) + d / 9); if (m < k) { k = m; s.out = wrap(i * 22.5); } } }
+  const rate = s.out != null ? Math.max(-18, Math.min(18, wrap(s.out - s.c) * 1.5)) : s.c0 || s.v > .3 ? (s.c0 = 1, up > .12 ? 13 : up < -.12 ? 24 : 18) : 0; s.c = wrap(s.c + rate * dt); if (phone()) a.turn = wrap(a.turn + rate * dt); else S.look.h = wrap(S.look.h + rate * dt);
+  const h = s.c * D, ve = Math.sin(h) * 10 + s.w.e, vn = Math.cos(h) * 10 + s.w.n; Object.assign(a, shift(a, ve * dt, vn * dt)); a.alt += s.v * dt; s.t += dt; if (s.t >= 1) { s.t = 0; thermalStep({t: performance.now(), lat: a.lat, lon: a.lon, alt: a.alt, v: s.v, c: Math.atan2(ve, vn) / D, s: Math.hypot(ve, vn), ve, vn}); altUI(); } if (s.out != null) { const o = eyeOff(); if (o[2] - ground(o[0], o[1]) < 120) simThermal(false); }
 }
 function thUI() {
-  $('thM').value = S.th; $('life').value = S.life; $('lifeO').textContent = S.life + ' min'; $('cV').checked = S.drift; $('thSim').hidden = S.mode !== 'demo' && !S.air.on || S.flying; $('thSim').textContent = TH.sim ? 'Test beenden' : 'Thermik testen';
+  $('thM').value = S.th; $('life').value = S.life; $('lifeO').textContent = S.life + ' min'; $('cV').checked = S.drift; $('thSim').hidden = S.mode !== 'demo' && !S.air.on || S.flying; $('thSim').textContent = TH.sim ? 'Testflug beenden' : 'Testflug starten';
   const w = TH.wind; $('thInfo').textContent = `Alle 2 s ein Punkt, ${Math.round(S.life / 3)} min voll sichtbar, dann verblassend. Steigen: ${TH.sim ? 'Simulation' : hasBaro() ? 'Barometer' : 'GPS, einige Sekunden verzögert'}.` + (w ? ` Wind aus dem Kreisen: ${Math.round(Math.hypot(w.e, w.n) * 3.6)} km/h aus ${compass8((Math.atan2(-w.e, -w.n) / D + 360) % 360)}.` : '');
 }
 function track() {
@@ -857,7 +914,7 @@ function airUI() {
   $('airHint').textContent = (phone() ? 'Handy neigen und drehen ändert den Blick, ein Finger dreht zusätzlich.' : 'Ein Finger dreht den Blick.') + ' Knüppel: fliegen und lenken. Zwei Finger: heranziehen und verschieben.'; cur();
 }
 function airHome() { const a = S.air, h = S.home; a.follow = S.mode === 'live'; a.lat = h.lat; a.lon = h.lon; a.go = false; a.turn = a.tilt = a.v = a.w = a.vl = 0; if (!phone()) S.look.p = -30; a.alt = Math.min(4000, h.ground + 700); airUI(); }
-function airOn() { S.home = {lat: mesh.lat, lon: mesh.lon, ground: mesh.ground}; S.air.on = true; S.air.t = 0; airHome(); }
+function airOn() { S.home = {lat: mesh.lat, lon: mesh.lon, ground: mesh.ground}; S.air.on = true; S.air.t = 0; S.air.t0 = performance.now(); FL.hist = []; FL.last = null; airHome(); }
 function airOff() {
   const a = S.air; if (S.mode === 'demo') { S.look = {h: courseOf(overlay()) / D, p: phone() ? 0 : Math.max(-10, S.look.p)}; a.touch = false; a.sens = false; S.raw = fromLook(S.look.h, S.look.p); S.yaw = 0; }
   if (TH.sim) simThermal(false); a.on = a.go = false; const at = S.mode === 'live' && S.fix || S.home; if (moved(at.lat, at.lon) > (S.flying ? 2500 : 50)) build(at.lat, at.lon, at.alt); else if (S.auto) restart(); airUI();
@@ -896,6 +953,7 @@ function airStep() {
     if (Math.abs(a.vl) > .1) { a.alt = Math.min(6000, a.alt + a.vl * dt); altUI(); }
   }
   const o = eyeOff(), min = ground(o[0], o[1]) + mesh.eye + (a.follow && S.flying ? 3 : 40); if (a.alt < min) { a.alt = min; altUI(); }
+  const z = FL.last; if (!z || now - z.t >= 500) { if (z && now - z.t < 3000) { const g = gap(a, z), k = (now - z.t) / 1000; FL.hist.push({t: now, v: (a.alt - z.alt) / k, s: Math.hypot(g[0], g[1]) / k}); while (now - FL.hist[0].t > 20000) FL.hist.shift(); } FL.last = {t: now, lat: a.lat, lon: a.lon, alt: a.alt}; }
   /* weit geflogen: Gelände um die neue Stelle laden */
   if (!building && Math.hypot(o[0], o[1]) > 4000 && now - (a.tried || 0) > 4000 && now > (S.retry || 0)) { a.tried = now; build(a.lat, a.lon, null); }
 }
@@ -1080,7 +1138,7 @@ $('shot').onclick = async () => {
 };
 if (!gl) { $('startMsg').textContent = 'Dieser Browser kann kein WebGL 2.'; document.querySelectorAll('#start button').forEach(b => b.disabled = true); }
 else { initGL(); cg.addEventListener('webglcontextlost', e => { e.preventDefault(); S.fault = 'Grafik wurde beendet. Bitte Seite neu laden.'; }); }
-window.thermikthorsten = {S, TH, WG, wgBasis, viewF, vario, pressure, thermalStep, simThermal, kkAuto, kkPick, frames, restart, hist, steps, poseAt, fitMotion, pics, match, frame, fromSensor, turn, declination, get mesh() { return mesh; }, get peaks() { return peaks; }, get hot() { return hot; }, get winds() { return winds; }, get windBox() { return windBox; }, eyeOff, ground, focal, overlay, draw, headOf, pitchOf};
+window.thermikthorsten = {S, TH, FL, aim1: () => aim1, eyeOff, windFit, flightData, onPos, WG, wgBasis, viewF, vario, pressure, thermalStep, simThermal, kkAuto, kkPick, frames, restart, hist, steps, poseAt, fitMotion, pics, match, frame, fromSensor, turn, declination, get mesh() { return mesh; }, get peaks() { return peaks; }, get hot() { return hot; }, get winds() { return winds; }, get windBox() { return windBox; }, eyeOff, ground, focal, overlay, draw, headOf, pitchOf};
 }
 </script>
 </body>
