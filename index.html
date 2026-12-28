@@ -26,6 +26,10 @@ video{object-fit:cover}
 #cred{position:fixed;left:8px;bottom:calc(var(--ph,250px) + 3px);font-size:11px;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000}#cred a{color:inherit}
 nav #fold{flex:0 0 46px;font-size:18px}
 .slim #cards{height:0}
+#lens{position:fixed;z-index:2;left:50%;bottom:calc(var(--ph,60px) + 26px);width:230px;transform:translateX(-50%);background:#000;border:1px solid #ffffff80;border-radius:6px}
+.flies #lens{left:152px;right:88px;width:calc(100% - 240px);max-width:330px;transform:none}
+#lens.big{left:10px!important;right:auto;width:calc(100% - 20px)!important;max-width:640px;transform:none;z-index:4}
+.goggle #top{display:none}
 .sel{flex:1;min-height:38px;background:#1b2b37;color:#fff;border:1px solid #6d818f;border-radius:9px;padding:0 10px;font:16px system-ui,sans-serif}
 #toast{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);z-index:3;width:min(330px,calc(100% - 40px));background:#0e1a23f2;border:1.5px solid #ffd23f;border-radius:14px;padding:16px 18px;text-align:center;pointer-events:none}#toast b{display:block;font-size:20px;line-height:1.25;margin:2px 0 4px}#toast span{font-size:14px;color:#b9cbd6}
 .wh{display:flex;align-items:center;justify-content:space-between}.wh small{text-align:right}
@@ -72,9 +76,10 @@ h2{font-size:15px;font-weight:600;color:#b4c4cf;margin:20px 0 8px}
 <div id="view"><video id="video" playsinline muted autoplay></video><canvas id="gl"></canvas><canvas id="lab"></canvas></div>
 <button id="menu" class="b" hidden>‹ Menü</button>
 <button id="fly" class="b" hidden>Aus der Luft</button>
-<select id="view3" aria-label="Untergrund" hidden><option value="sat">Satellit</option><option value="relief">Relief</option><option value="bare">Nur Overlay</option></select>
+<select id="view3" aria-label="Untergrund" hidden><option value="sat">Satellit</option><option value="relief">Relief</option><option value="bare">Nur Overlay</option><option value="goggle">Skibrille</option></select>
 <div id="stick" role="application" aria-label="Steuerknüppel: vor, zurück und Kurven" hidden><i></i></div>
 <div id="lift" hidden><button class="b" data-l="1" aria-label="Steigen">▲</button><button class="b" data-l="-1" aria-label="Sinken">▼</button></div>
+<canvas id="lens" role="button" tabindex="0" aria-label="Displaybild vergrößern" hidden></canvas>
 <div id="cred" hidden></div>
 <div id="toast" role="status" hidden></div>
 <div id="top"><div id="head"></div><div id="info" aria-live="polite"></div></div>
@@ -133,7 +138,7 @@ h2{font-size:15px;font-weight:600;color:#b4c4cf;margin:20px 0 8px}
 <script>
 {
 /* bei jeder Änderung hochzählen */
-const VERSION = 13, STAND = '27.12.2026';
+const VERSION = 14, STAND = '28.12.2026';
 const $ = id => document.getElementById(id), D = Math.PI / 180, R0 = 6371000;
 const S = {kk: 'auto', kkNow: null, kkFall: false, th: 'auto', life: 12, drift: false, lat: 80, latOk: false, fovOk: false, cal: false, goal: null, walk: false, ses: 0, cap: 2, mode: null, name: '', eye: null, gps: null, yaw: 0, pitch: 0, fov: 70, cy: null, bias: 0, flying: false, fix: null, now: null, corr: 0, air: {touch: false, turn: 0, tilt: 0, sx: 0, sy: 0, v: 0, w: 0, lift: 0, vl: 0, follow: false, on: false, lat: 0, lon: 0, alt: 0, go: false, sens: false, t: 0}, aligned: false, wch: null, wacc: null, raw: null, sens: null,
   look: {h: 0, p: -2}, err: {h: 0, p: 0}, t: true, s: false, view: 'sat', wind: true, hot: true, peaks: true, relief: true, iso: true, op: .5, align: false, auto: true, locked: false, note: '', rate: 0};
@@ -330,7 +335,7 @@ function picSet(lat, lon, z, km, url, check) {
 }
 const drop = o => { if (o) { o.dead = true; gl.deleteTexture(o.tex); } };
 function satStep() {
-  if (S.view !== 'sat' || !mesh) return; const a = S.air, lat = a.on ? a.lat : mesh.lat, lon = a.on ? a.lon : mesh.lon, r = region(lat, lon);
+  if (S.view !== 'sat' && S.view !== 'goggle' || !mesh) return; const a = S.air, lat = a.on ? a.lat : mesh.lat, lon = a.on ? a.lon : mesh.lon, r = region(lat, lon);
   const want = r ? [[11, 26, EOX], [13, 9, EOX], [14, 5, r, 1], [16, 1.5, r, 1]] : [[11, 26, EOX], [13, 9, EOX], [14, 3.5, EOX], null];
   want.forEach((w, i) => {
     const l = pics[i] || (pics[i] = {cur: null, next: null}); if (!w) { drop(l.cur); drop(l.next); l.cur = l.next = null; return; }
@@ -367,7 +372,8 @@ async function names() {
 }
 
 /* ---------- WebGL ---------- */
-const cg = $('gl'), gl = cg.getContext('webgl2', {alpha: true, premultipliedAlpha: true, antialias: false}), lab = $('lab'), lx = lab.getContext('2d');
+const cg = $('gl'), lens = $('lens'), gl = cg.getContext('webgl2', {alpha: true, premultipliedAlpha: true, antialias: false}), lab = $('lab'), lensX = lens.getContext('2d', {alpha: false}); let lx = lab.getContext('2d'), CW = 1, CH = 1, HUD = false;
+const labX = lx;
 let P1, P2, vao, vbo, count = 0, fbo, tc, td, depth, blank;
 const U = {};
 function prog(name, vs, fs) {
@@ -410,8 +416,8 @@ float l=max(lines(100.,.3)*.2,lines(500.,.6)*.4)*(air==1?1.7:smoothstep(500.,150
 c=over(vec4(mix(vec3(.72,.86,1.),vec3(1.,.95,.78),t),1)*l,c)*near*end;}
 float v=clamp(log2(d)/17.,0.,1.)*255.;e=vec4(floor(v)/255.,fract(v),0,1);}`);
   P2 = prog('b', `void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}`,
-  `uniform sampler2D c,e;uniform int ridge,np;uniform float px,base;uniform vec2 pk[12];out vec4 o;
-float d(ivec2 p){vec4 v=texelFetch(e,clamp(p,ivec2(0),textureSize(e,0)-1),0);return v.a<.5?1e6:exp2((v.r*255.+v.g)/255.*17.);}
+  `uniform sampler2D c,e;uniform int ridge,np;uniform float px,base;uniform vec2 pk[12];uniform ivec2 vp;out vec4 o;
+float d(ivec2 p){vec4 v=texelFetch(e,clamp(p,ivec2(0),vp-1),0);return v.a<.5?1e6:exp2((v.r*255.+v.g)/255.*17.);}
 void main(){ivec2 p=ivec2(gl_FragCoord.xy);o=texelFetch(c,p,0);if(ridge==0)return;
 float k=base;for(int i=0;i<np;i++){vec2 q=(gl_FragCoord.xy-pk[i])/px;k=max(k,.6*exp(-dot(q,q)/900.));}
 float a=d(p),m=0.;int w=px>1.5?1:0;
@@ -429,31 +435,31 @@ function upload() { gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.bufferData(gl.ARRAY_
 let W = 0, H = 0, dpr = 1;
 function size(force) {
   const q = Math.min(sim() ? S.cap : 2, devicePixelRatio || 1); if (!force && W === innerWidth && H === innerHeight && q === dpr) return;
-  W = innerWidth; H = innerHeight; dpr = q; for (const c of [cg, lab]) { c.width = Math.round(W * q); c.height = Math.round(H * q); }
+  W = innerWidth; H = innerHeight; dpr = q; for (const c of [cg, lab]) { c.width = Math.round(W * q); c.height = Math.round(H * q); } CW = cg.width; CH = cg.height;
   for (const t of [tc, td]) { gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, cg.width, cg.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); }
   gl.bindRenderbuffer(gl.RENDERBUFFER, depth); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, cg.width, cg.height);
   gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tc, 0); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, td, 0);
   gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
 }
 function terrain(b, F, shade) {
-  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, cg.width, cg.height); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, CW, CH); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST);
   gl.clearBufferfv(gl.COLOR, 0, shade === 2 ? [.62, .77, .90, 1] : shade ? [.56, .76, .91, 1] : [0, 0, 0, 0]); gl.clearBufferfv(gl.COLOR, 1, [0, 0, 0, 0]); gl.clearBufferfv(gl.DEPTH, 0, [1]);
-  gl.useProgram(P1); const u = U.a; gl.uniform3fv(u.r, b.r); gl.uniform3fv(u.u, b.u); gl.uniform3fv(u.f, b.f); gl.uniform2f(u.k, 2 * F / W, 2 * F / H); gl.uniform1i(u.shade, +shade); gl.uniform1i(u.air, S.air.on ? 1 : 0); gl.uniform3fv(u.eye, eyeOff()); gl.uniform1f(u.o, sim() && S.view === 'bare' ? Math.min(1, S.op * 1.6) : S.op); gl.uniform1f(u.px, dpr); gl.uniform1f(u.relief, S.relief ? 1 : 0); gl.uniform1f(u.iso, S.iso ? S.op * 2 : 0); gl.uniform2f(u.range, mesh.lo, mesh.hi);
+  gl.useProgram(P1); const u = U.a; gl.uniform3fv(u.r, b.r); gl.uniform3fv(u.u, b.u); gl.uniform3fv(u.f, b.f); gl.uniform2f(u.k, 2 * F / W, 2 * F / H); gl.uniform1i(u.shade, +shade); gl.uniform1i(u.air, S.air.on ? 1 : 0); gl.uniform3fv(u.eye, eyeOff()); gl.uniform1f(u.o, dark() ? Math.min(1, S.op * 1.6) : S.op); gl.uniform1f(u.px, dpr); gl.uniform1f(u.relief, S.relief ? 1 : 0); gl.uniform1f(u.iso, S.iso ? S.op * 2 : 0); gl.uniform2f(u.range, mesh.lo, mesh.hi);
   [['t', u.tt, u.at], ['s', u.ts, u.as]].forEach(([id, sam, uv], i) => {
     const m = mosaic[id], on = m && m.m === mesh && S[id]; gl.activeTexture(gl.TEXTURE0 + i);
     if (on && m.dirty) { m.dirty = false; const fresh = !m.tex; if (fresh) m.tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, m.tex); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, m.cv); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.generateMipmap(gl.TEXTURE_2D); if (fresh) { gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); } }
     else gl.bindTexture(gl.TEXTURE_2D, on ? m.tex : blank);
     gl.uniform1i(sam, i); gl.uniform4f(uv, on ? m.off[0] : 0, on ? m.off[1] : 0, on ? m.sc[0] : 0, on ? m.sc[1] : 0);
   });
-  const sat = shade === 2 && S.view === 'sat'; gl.uniform1i(u.sat, sat ? pics[3] && pics[3].cur ? 2 : 1 : 0);
+  const sat = shade === 2 && (S.view === 'sat' || S.view === 'goggle'); gl.uniform1i(u.sat, sat ? pics[3] && pics[3].cur ? 2 : 1 : 0);
   for (let i = 0; i < 4; i++) { const m = sat && pics[i] && pics[i].cur; gl.activeTexture(gl.TEXTURE2 + i); gl.bindTexture(gl.TEXTURE_2D, m ? m.tex : blank); gl.uniform1i(u['i' + i], 2 + i);
     if (m && m.dirty && performance.now() - m.mip > 350) { m.dirty = false; m.mip = performance.now(); gl.generateMipmap(gl.TEXTURE_2D); }
     if (m) gl.uniform4f(u['a' + i], (mesh.X0 * m.n - m.x0) * 256 / m.w, (mesh.Y0 * m.n - m.y0) * 256 / m.h, m.n / 4096 * 256 / m.w, m.n / 4096 * 256 / m.h); else gl.uniform4f(u['a' + i], 0, 0, 0, 0); }
   gl.bindVertexArray(vao); gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, 0); gl.bindVertexArray(null);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.disable(gl.DEPTH_TEST); if (!shade) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); }
   gl.useProgram(P2); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tc); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, td);
-  gl.uniform1i(U.b.c, 0); gl.uniform1i(U.b.e, 1); gl.uniform1i(U.b.ridge, !shade && (S.iso || S.align) ? 1 : 0); gl.uniform1f(U.b.px, dpr); gl.uniform1f(U.b.base, S.align ? .4 : Math.min(.9, (sim() && S.view === 'bare' ? .5 : .1) * S.op * 2));
-  if (!shade) { const v = summits(b, F).slice(0, 12), a = new Float32Array(24); v.forEach((q, i) => { a[i * 2] = q.x * dpr; a[i * 2 + 1] = cg.height - q.y * dpr; }); gl.uniform1i(U.b.np, v.length); gl.uniform2fv(U.b['pk[0]'], a); }
+  gl.uniform1i(U.b.c, 0); gl.uniform1i(U.b.e, 1); gl.uniform1i(U.b.ridge, !shade && (S.iso || S.align) ? 1 : 0); gl.uniform1f(U.b.px, dpr); gl.uniform2i(U.b.vp, CW, CH); gl.uniform1f(U.b.base, S.align ? .4 : Math.min(.9, (dark() ? .5 : .1) * S.op * 2));
+  if (!shade) { const v = summits(b, F).slice(0, 12), a = new Float32Array(24); v.forEach((q, i) => { a[i * 2] = q.x * dpr; a[i * 2 + 1] = CH - q.y * dpr; }); gl.uniform1i(U.b.np, v.length); gl.uniform2fv(U.b['pk[0]'], a); }
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
 /* Auge relativ zum Netzmittelpunkt (Ost, Nord, oben); am Boden immer null */
@@ -470,7 +476,7 @@ function sees(o, p) { for (let k = 2; k < 88; k++) { const t = k / 90, z = o[2] 
 function summits(b, F) {
   if (!mesh) return []; const o = eyeOff(), on = away(), l = [], min = mesh.lo + (mesh.hi - mesh.lo) * (on ? .3 : .15), src = peaks.some(p => p.ok) ? peaks : mesh.tops;
   for (const p of src) { if (on ? p.el <= -9 || p.d > 25000 : !p.ok) continue; if (p.h <= min) continue;
-    const q = [p.v[0] * p.d - o[0], p.v[1] * p.d - o[1], p.el * p.d - o[2]], z = dot(b.f, q); if (z < 100) continue; const x = W / 2 + dot(b.r, q) / z * F, y = H / 2 - dot(b.u, q) / z * F; if (x > 0 && x < W && y > 40 && y < H - PH) l.push({p, x, y, s: on ? p.h - z * .06 : p.el * 1e4}); }
+    const q = [p.v[0] * p.d - o[0], p.v[1] * p.d - o[1], p.el * p.d - o[2]], z = dot(b.f, q); if (z < 100) continue; const x = W / 2 + dot(b.r, q) / z * F, y = H / 2 - dot(b.u, q) / z * F; if (x > 0 && x < W && y > (HUD ? 26 : 40) && y < H - PH) l.push({p, x, y, s: on ? p.h - z * .06 : p.el * 1e4}); }
   l.sort((a, c) => c.s - a.s || a.p.d - c.p.d); const r = [];
   for (const q of l) { if (!r.every(t => Math.abs(t.x - q.x) > 34 || Math.abs(t.y - q.y) > 34)) continue; if (on && !sees(o, [q.p.v[0] * q.p.d, q.p.v[1] * q.p.d, q.p.el * q.p.d + 15])) continue; r.push(q); if (r.length >= (on ? 5 : 12)) break; } return r;
 }
@@ -505,11 +511,11 @@ function windList() {
 /* Beschriftungen im Bild: Mittelwind und Böen, darunter Ort und Alter der Messung */
 function windPlan(b, F) {
   windBox = []; if (TH.on || !S.wind || !winds.length || !mesh || S.align) return; const o = eyeOff(), key = o.map(v => Math.round(v / 25)).join(), l = [];
-  for (const w of winds) { windPlace(w); if (w.z < -9e3) continue; const q = [w.e - o[0], w.n - o[1], w.z - o[2]], z = dot(b.f, q), d = Math.hypot(q[0], q[1]); if (z < 60) continue; const x = W / 2 + dot(b.r, q) / z * F, y = H / 2 - dot(b.u, q) / z * F; if (x < 10 || x > W - 10 || y < 150 || y > H - PH) continue; l.push({s: w, x, y, d}); }
+  for (const w of winds) { windPlace(w); if (w.z < -9e3) continue; const q = [w.e - o[0], w.n - o[1], w.z - o[2]], z = dot(b.f, q), d = Math.hypot(q[0], q[1]); if (z < 60) continue; const x = W / 2 + dot(b.r, q) / z * F, y = H / 2 - dot(b.u, q) / z * F; if (x < 10 || x > W - 10 || y < (HUD ? 62 : 150) || y > H - PH) continue; l.push({s: w, x, y, d}); }
   l.sort((a, c) => a.d - c.d);
   for (const q of l) { const w = q.s; if (w.key !== key) { w.key = key; w.see = sees(o, [w.e, w.n, w.z + 12]); } if (!w.see) continue;
     lx.font = '600 13px system-ui,sans-serif'; q.a = windText(w) + ' km/h'; const m = lx.measureText(q.a).width + 24; lx.font = '12px system-ui,sans-serif'; const age = ago(Date.now() / 1000 - w.t), nm = w.name.length > 16 ? w.name.slice(0, 15).trim() + '…' : w.name; q.t = nm + ', ' + age; q.w = Math.max(m, lx.measureText(q.t).width) + 14; q.h = 38; q.X = Math.max(6, Math.min(W - q.w - 6, q.x - q.w / 2)); q.Y = q.y - 24 - q.h; q.old = Date.now() / 1000 - w.t > 3600;
-    if (windBox.some(p => q.X < p.X + p.w + 4 && p.X < q.X + q.w + 4 && q.Y < p.Y + p.h + 4 && p.Y < q.Y + q.h + 4) || S.air.on && q.Y + q.h > H - PH - 150 && (q.X < 150 || q.X + q.w > W - 80)) continue; windBox.push(q); if (windBox.length >= 5) break; }
+    if (windBox.some(p => q.X < p.X + p.w + 4 && p.X < q.X + q.w + 4 && q.Y < p.Y + p.h + 4 && p.Y < q.Y + q.h + 4) || !HUD && S.air.on && q.Y + q.h > H - PH - 150 && (q.X < 150 || q.X + q.w > W - 80)) continue; windBox.push(q); if (windBox.length >= (HUD ? 2 : 5)) break; }
 }
 const blocked = (x, y, w, h) => windBox.some(p => x < p.X + p.w + 3 && p.X < x + w + 3 && y < p.Y + p.h + 3 && p.Y < y + h + 3);
 function windDraw(b) {
@@ -552,7 +558,7 @@ function columns(b, F) {
     g.addColorStop(0, `rgba(255,84,46,${al})`); g.addColorStop(.4, `rgba(255,120,60,${al * .7})`); g.addColorStop(1, 'rgba(255,190,120,0)');
     lx.lineCap = 'round'; for (const [w, a] of [[wd + 4, .22], [wd, 1]]) { lx.globalAlpha = a; lx.strokeStyle = g; lx.lineWidth = w; lx.beginPath(); lx.moveTo(A[0], A[1]); lx.lineTo(X, Y); lx.stroke(); } lx.globalAlpha = 1;
     if (q.from === 0 && n0 >= c) { lx.fillStyle = '#ff542e'; lx.strokeStyle = '#fff'; lx.lineWidth = 1.5; lx.beginPath(); lx.arc(A[0], A[1], 4 + 2 * q.v, 0, 7); lx.fill(); lx.stroke(); }
-    if (n0 >= c && A[0] > 0 && A[0] < W && A[1] > 112 && A[1] < H - PH) taken.push({q, d, x: A[0], y: A[1]});
+    if (n0 >= c && A[0] > 0 && A[0] < W && A[1] > (HUD ? 14 : 112) && A[1] < H - PH) taken.push({q, d, x: A[0], y: A[1]});
   }
   hotPts = taken;
   /* beschriftet werden nur die drei stärksten im Bild */
@@ -564,7 +570,7 @@ function findTops(m) {
     if (top && e - lo > .006) { const A = a / AZ * 2 * Math.PI, d = m.hd[a]; o.push({ok: true, name: '', d, el: e, v: [Math.sin(A), Math.cos(A), e], h: Math.round(e * d + m.eye + dropOf(d))}); } } return o;
 }
 function labels(b, F) {
-  lx.setTransform(dpr, 0, 0, dpr, 0, 0); lx.clearRect(0, 0, W, H);
+  lx.setTransform(dpr, 0, 0, dpr, 0, 0); if (!HUD) lx.clearRect(0, 0, W, H);
   if (!b || !mesh) return; windPlan(b, F); if (!TH.on) columns(b, F); if (S.peaks && !TH.on) peakLabels(b, F); windDraw(b); drawDots(b, F); drawRadar();
 }
 function peakLabels(b, F) {
@@ -575,16 +581,49 @@ function peakLabels(b, F) {
     lx.beginPath(); lx.moveTo(x, y - r * 1.7 - 2); lx.lineTo(x + r, y - 2); lx.lineTo(x - r, y - 2); lx.closePath(); lx.stroke(); lx.fill();
     const t = `${p.name} ${p.h} m`.trim(), w = lx.measureText(t).width, X = Math.max(8, Math.min(W - w - 8, x - w / 2)); let Y = y - 28;
     const clash = () => used.some(q => X < q[0] + q[2] + 8 && q[0] < X + w + 8 && Math.abs(q[1] - Y) < 22); for (let n = 0; n < 2 && clash(); n++) Y -= 23;
-    if (Y < 96 || blocked(X, Y - 10, w, 20) || clash() || used.length >= 4) continue;
+    if (Y < (HUD ? 10 : 96) || blocked(X, Y - 10, w, 20) || clash() || used.length >= (HUD ? 3 : 4)) continue;
     used.push([X, Y, w]); if (y - Y > 40) { lx.strokeStyle = '#ffffffa0'; lx.lineWidth = 1; lx.beginPath(); lx.moveTo(x, Y + 10); lx.lineTo(x, y - 14); lx.stroke(); }
     lx.strokeStyle = '#0e1a23d0'; lx.lineWidth = 3; lx.strokeText(t, X, Y); lx.fillStyle = '#fff'; lx.fillText(t, X, Y);
   }
 }
+const goggle = () => sim() && S.view === 'goggle', dark = () => HUD || sim() && S.view === 'bare';
 const sim = () => S.mode === 'demo' || S.air.on; /* kein Kamerabild im Hintergrund */
+/* ---------- Skibrille mit Wellenleiter-Display, maßstabsgetreu in Winkeln ---------- */
+const WG = {w: 21, h: 13, right: 20, down: 12, field: 100}; /* Display 21 x 13 Grad, Mitte 20 Grad rechts und 12 Grad unter der Blickmitte; gezeigtes Sichtfeld 100 Grad breit */
+const WGX = Math.tan(WG.w / 2 * D), WGY = Math.tan(WG.h / 2 * D);
+const viewF = () => goggle() ? W / 2 / Math.tan(WG.field / 2 * D) : focal();
+let P3 = null, lensTex = null, lensWait = 0;
+function wgBasis(b) {
+  const c = Math.cos(WG.right * D), s = Math.sin(WG.right * D), k = Math.cos(WG.down * D), q = Math.sin(WG.down * D), f1 = mix(b.f, b.r, c, s), r = mix(b.r, b.f, c, -s); return {r, f: mix(f1, b.u, k, -q), u: mix(b.u, f1, k, q)};
+}
+/* Displaybild wie auf der Hardware: 640 Pixel breit, Schwarz bleibt durchsichtig */
+function drawLens(b) {
+  const keep = [W, H, dpr, CW, CH, PH, lx], q = Math.min(2, cg.width / 320, cg.height / 198), hh = Math.round(320 * WGY / WGX); W = 320; H = hh; dpr = q; CW = Math.round(320 * q); CH = Math.round(hh * q); PH = 6; HUD = true; lx = lensX;
+  try {
+    if (lens.width !== CW || lens.height !== CH) { lens.width = CW; lens.height = CH; }
+    const d = wgBasis(b), F = 160 / WGX; terrain(d, F, false); lx.setTransform(1, 0, 0, 1, 0, 0); lx.fillStyle = '#000'; lx.fillRect(0, 0, CW, CH); lx.drawImage(cg, 0, cg.height - CH, CW, CH, 0, 0, CW, CH); labels(d, F);
+    const o = eyeOff(), t = `${Math.round(o[2] + mesh.eye)} m` + (S.air.on ? `, ${Math.round(o[2] - ground(o[0], o[1]))} über Grund` : ''); lx.font = '600 13px system-ui,sans-serif'; lx.textBaseline = 'alphabetic'; lx.fillStyle = '#7dffa8'; lx.fillText(t, W - lx.measureText(t).width - 7, H - 8);
+  } finally { [W, H, dpr, CW, CH, PH, lx] = keep; HUD = false; }
+}
+function drawGoggle(F) {
+  if (!P3) { P3 = prog('g', `void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}`, `uniform sampler2D t;uniform vec2 size,half_,lim;uniform float px,F;uniform mat3 m;out vec4 o;
+void main(){vec2 v=(gl_FragCoord.xy/px-size*.5)/F;
+/* Brillenrahmen mit Aussparung für die Nase */
+vec2 e=v/vec2(lim.x,v.y>0.?lim.y:lim.y*.94);float q=pow(abs(e.x),3.6)+pow(abs(e.y),2.8);vec2 n=(v-vec2(0,-lim.y*1.06))/(vec2(.30,.42)*min(1.,lim.y/.95));q=max(q,1.9-dot(n,n)*.9);
+float fr=smoothstep(.93,1.02,q),shade=smoothstep(.45,1.,q)*.35;
+vec4 c=vec4(vec3(1.,.62,.25)*.05,.10);c=vec4(c.rgb*(1.-shade),c.a+shade*(1.-c.a));
+/* Wellenleiter: Licht addiert sich zur Umgebung, das Glas schluckt etwas davon */
+vec3 d=m*vec3(v,1);vec2 u=d.xy/d.z/half_;if(d.z>0.){vec2 a=abs(u);float in_=step(max(a.x,a.y),1.);vec2 w=fwidth(u);float edge=in_*step(1.,max(a.x+w.x*1.5,a.y+w.y*1.5));c.a+=in_*.13*(1.-c.a);if(in_>0.)c.rgb+=textureLod(t,u*.5+.5,0.).rgb*1.05;c.rgb+=edge*.09;}
+vec3 foam=mix(vec3(.13,.14,.16),vec3(.035,.04,.05),smoothstep(1.02,1.25,q));o=mix(c,vec4(foam,1),fr);}`); lensTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, lensTex); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); }
+  const I = wgBasis({r: [1, 0, 0], u: [0, 1, 0], f: [0, 0, 1]}), u = U.g; gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, cg.width, cg.height); gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.useProgram(P3);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, lensTex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, lens); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+  gl.uniform1i(u.t, 0); gl.uniform1f(u.px, dpr); gl.uniform1f(u.F, F); gl.uniform2f(u.size, W, H); gl.uniform2f(u.half_, WGX, WGY); gl.uniform2f(u.lim, Math.min(1.35, W / 2 / F * .985), Math.min(1, H / 2 / F * .97)); gl.uniformMatrix3fv(u.m, false, [I.r[0], I.u[0], I.f[0], I.r[1], I.u[1], I.f[1], I.r[2], I.u[2], I.f[2]]); gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+$('lens').onclick = () => $('lens').classList.toggle('big'); $('lens').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('lens').click(); } };
 function draw() {
-  size(); aim(); watchMotion(); track(); airStep(); ease(); const F = focal(), b = overlay(); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, cg.width, cg.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-  if (mesh && b && count) { if (sim() && S.view === 'bare') ; else if (sim()) { satStep(); terrain(S.air.on ? b : turn(S.raw, S.err.h, S.err.p), F, 2); } terrain(b, F, false); }
-  labels(b, F);
+  size(); aim(); watchMotion(); track(); airStep(); ease(); const F = viewF(), b = overlay(); if (goggle() && mesh && b && count) drawLens(b); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, cg.width, cg.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+  if (mesh && b && count) { if (sim() && S.view === 'bare') ; else if (sim()) { satStep(); terrain(S.air.on ? b : turn(S.raw, S.err.h, S.err.p), F, 2); } if (goggle()) drawGoggle(F); else terrain(b, F, false); }
+  if (goggle()) { labX.setTransform(1, 0, 0, 1, 0, 0); labX.clearRect(0, 0, lab.width, lab.height); } else labels(b, F);
 }
 function status() {
   const b = overlay(); if (!b) { info('Warte auf Sensordaten …'); return; }
@@ -741,7 +780,7 @@ function drawDots(b, F) {
 /* kleine Draufsicht, Flugrichtung oben */
 let radarY = 150;
 function drawRadar() {
-  const h = TH.hist[TH.hist.length - 1]; if (!TH.on || !h) return; const R1 = 68, X = 12 + R1, Y = radarY + R1, c = TH.core, dc = c ? Math.hypot(...gap(c, h)) : 0, span = Math.max(90, Math.min(260, dc * 1.5)), k = R1 / span, cs = Math.cos(h.c * D), sn = Math.sin(h.c * D), at = p => { const g = gap(p, h); return [X + (g[0] * cs - g[1] * sn) * k, Y - (g[0] * sn + g[1] * cs) * k]; };
+  const h = TH.hist[TH.hist.length - 1]; if (!TH.on || !h) return; const R1 = 68, X = 12 + R1, Y = (HUD ? 6 : radarY) + R1, c = TH.core, dc = c ? Math.hypot(...gap(c, h)) : 0, span = Math.max(90, Math.min(260, dc * 1.5)), k = R1 / span, cs = Math.cos(h.c * D), sn = Math.sin(h.c * D), at = p => { const g = gap(p, h); return [X + (g[0] * cs - g[1] * sn) * k, Y - (g[0] * sn + g[1] * cs) * k]; };
   lx.save(); lx.beginPath(); lx.arc(X, Y, R1, 0, 7); lx.fillStyle = '#0e1a23d8'; lx.fill(); lx.strokeStyle = '#ffffff60'; lx.lineWidth = 1.5; lx.stroke(); lx.clip();
   for (const d of TH.dots) { const f = fadeOf(d) * (Math.abs(d.alt - h.alt) > 120 ? .35 : 1); if (f <= 0) continue; const p = at(dotPos(d)); lx.globalAlpha = f; lx.fillStyle = climbColor(d.v); lx.beginPath(); lx.arc(p[0], p[1], d.v > 2 ? 5.5 : d.v > 1 ? 4.5 : 3.2, 0, 7); lx.fill(); } lx.globalAlpha = 1;
   if (c) { const p = at(c); lx.strokeStyle = '#4dff88'; lx.lineWidth = 2.5; lx.setLineDash(c.sure ? [] : [5, 4]); lx.beginPath(); lx.arc(p[0], p[1], Math.max(8, 22 * k), 0, 7); lx.stroke(); lx.setLineDash([]); }
@@ -768,8 +807,8 @@ function track() {
   const f = S.fix; if (!f || f.alt == null && S.flying) return; const dt = Math.min(3, (performance.now() - f.t) / 1000), q = {lat: f.lat + f.vn * dt / R0 / D, lon: f.lon + f.ve * dt / (R0 * Math.cos(f.lat * D)) / D, alt: hasBaro() && vario.off != null ? vario.h + vario.off : (f.alt || 0) + f.vz * dt};
   const n = S.now, k = n && Math.abs(n.lat - q.lat) < .003 && Math.abs(n.lon - q.lon) < .004 ? .12 : 1; S.now = n ? {lat: n.lat + (q.lat - n.lat) * k, lon: n.lon + (q.lon - n.lon) * k, alt: n.alt + (q.alt - n.alt) * (k === 1 || hasBaro() ? 1 : .05)} : q;
 }
-function bareUI() { $('view3').hidden = !sim(); document.body.classList.toggle('sim', sim()); $('view3').value = S.view; $('stick').hidden = $('lift').hidden = !S.air.on; $('cred').hidden = !sim() || S.view !== 'sat'; }
-$('view3').onchange = e => { S.view = e.target.value; bareUI(); };
+function bareUI() { const G = goggle(); $('lens').hidden = !G; document.body.classList.toggle('goggle', G); document.body.classList.toggle('flies', S.air.on); $('view3').hidden = !sim(); document.body.classList.toggle('sim', sim()); $('view3').value = S.view; $('stick').hidden = $('lift').hidden = !S.air.on; $('cred').hidden = !sim() || S.view !== 'sat' && S.view !== 'goggle'; }
+$('view3').onchange = e => { S.view = e.target.value; bareUI(); if (goggle() && !document.body.classList.contains('slim')) $('fold').click(); };
 function begin(mode) { S.mode = mode; bareUI(); $('start').hidden = true; $('panel').hidden = false; $('fly').hidden = $('menu').hidden = false; airUI(); go(0, true); cancelAnimationFrame(raf); lastT = 0; loop(); }
 /* iOS: Sensorabfrage nur direkt nach dem Tippen */
 let listening = false;
@@ -789,12 +828,13 @@ function toMenu() {
   S.ses++; S.mode = null; cancelAnimationFrame(raf); building = false;
   const v = $('video'); if (v.srcObject) v.srcObject.getTracks().forEach(t => t.stop()); v.srcObject = null; if (watch != null) navigator.geolocation.clearWatch(watch); watch = null; if (awake) awake.release().catch(() => {}); awake = null;
   pics.forEach(p => { if (p) { drop(p.cur); drop(p.next); } }); pics.fill(null); pq.length = 0;
+  document.body.classList.remove('goggle', 'flies');
   Object.assign(TH, {on: false, hist: [], dots: [], wind: null, core: null, sim: null}); vario.t = 0; S.kkNow = null; S.kkFall = false; $('toast').hidden = true;
   winds = []; windAt = windTry = 0; windPos = null; windErr = false; windBox = []; $('wList').replaceChildren(); $('wAge').textContent = '';
   mesh = null; hot = []; hotKey = null; hotPts = []; peaks = []; peakKey = ''; peakNote = ''; count = 0;
   Object.assign(S.air, {on: false, follow: false, go: false, sens: false, touch: false, turn: 0, tilt: 0, sx: 0, sy: 0, v: 0, w: 0, lift: 0, vl: 0, t: 0, tried: 0});
   Object.assign(S, {name: '', raw: null, sens: null, last: null, at: 0, rate: 0, wch: null, wacc: null, cy: null, lockCy: null, yaw: 0, pitch: 0, gps: null, fix: null, now: null, flying: false, walk: false, goal: null, cal: false, home: null, wantAir: false, fault: null, retry: 0, result: null, aligned: false, auto: true}); abs = false; hist.length = steps.length = 0; prof = null; restart();
-  $('head').textContent = $('info').textContent = ''; $('startMsg').textContent = startText; for (const k of ['panel', 'fly', 'menu', 'view3', 'stick', 'lift', 'cred']) $(k).hidden = true; $('start').hidden = false; $('start').scrollTop = 0;
+  $('head').textContent = $('info').textContent = ''; $('startMsg').textContent = startText; for (const k of ['panel', 'fly', 'menu', 'lens', 'view3', 'stick', 'lift', 'cred']) $(k).hidden = true; $('start').hidden = false; $('start').scrollTop = 0;
 }
 $('menu').onclick = toMenu;
 async function startLive(air) {
@@ -896,7 +936,7 @@ $('reset').onclick = () => { manual(); S.aligned = false; S.seeded = false; S.pi
 /* Zwei Finger: Aufziehen fliegt auf die Bildmitte zu, Verschieben zieht den Boden mit */
 let pmid = [0, 0];
 function glide(z, dx, dy) {
-  loose(); const a = S.air, b = overlay(), F = focal(), q = eyeOff(), agl = Math.max(40, q[2] - ground(q[0], q[1])), v = Math.max(.3, -b.f[2]), far = Math.min(7000, agl / v), h = courseOf(b), sn = Math.sin(h), cs = Math.cos(h), m = far / F;
+  loose(); const a = S.air, b = overlay(), F = viewF(), q = eyeOff(), agl = Math.max(40, q[2] - ground(q[0], q[1])), v = Math.max(.3, -b.f[2]), far = Math.min(7000, agl / v), h = courseOf(b), sn = Math.sin(h), cs = Math.cos(h), m = far / F;
   airMove((-cs * dx + sn * dy / v) * m, (sn * dx + cs * dy / v) * m); const g = far * (1 - 1 / z), f = b.f[2] > -.15 ? [sn, cs, -.3] : b.f; airMove(f[0] * g, f[1] * g); a.alt = Math.max(100, Math.min(6000, a.alt + f[2] * g)); altUI();
 }
 const pts = new Map(), view = $('view'); let pinch = 0;
@@ -904,7 +944,7 @@ view.addEventListener('pointerdown', e => { pts.set(e.pointerId, [e.clientX, e.c
 view.addEventListener('pointermove', e => {
   const o = pts.get(e.pointerId); if (!o || !S.mode) return; const dx = e.clientX - o[0], dy = e.clientY - o[1]; pts.set(e.pointerId, [e.clientX, e.clientY]);
   if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (S.air.on) { const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; if (pinch) glide(d / pinch, mid[0] - pmid[0], mid[1] - pmid[1]); pmid = mid; } else if (pinch && S.align) { S.fovOk = S.cal = false; S.fov = Math.max(55, Math.min(90, 2 * Math.atan(Math.tan(S.fov * D / 2) * pinch / d) / D)); fovUI(); if (S.mode === 'live') save(); } pinch = d; return; }
-  const F = focal(), y = -Math.atan(dx / F) / D, p = Math.atan(dy / F) / D;
+  const F = viewF(), y = -Math.atan(dx / F) / D, p = Math.atan(dy / F) / D;
   if (S.air.on) { if (phone()) { S.air.turn = wrap(S.air.turn + y); S.air.tilt = Math.max(-70, Math.min(70, S.air.tilt + p)); } else { S.look.h = wrap(S.look.h + y); S.look.p = Math.max(-89, Math.min(40, S.look.p + p)); } return; }
   if (S.align) { manual(); nudge(y, p); } else if (S.mode === 'demo') { S.look.h += y; S.look.p = Math.max(-40, Math.min(40, S.look.p + p)); S.raw = fromLook(S.look.h, S.look.p); }
 });
@@ -1040,7 +1080,7 @@ $('shot').onclick = async () => {
 };
 if (!gl) { $('startMsg').textContent = 'Dieser Browser kann kein WebGL 2.'; document.querySelectorAll('#start button').forEach(b => b.disabled = true); }
 else { initGL(); cg.addEventListener('webglcontextlost', e => { e.preventDefault(); S.fault = 'Grafik wurde beendet. Bitte Seite neu laden.'; }); }
-window.thermikthorsten = {S, TH, vario, pressure, thermalStep, simThermal, kkAuto, kkPick, frames, restart, hist, steps, poseAt, fitMotion, pics, match, frame, fromSensor, turn, declination, get mesh() { return mesh; }, get peaks() { return peaks; }, get hot() { return hot; }, get winds() { return winds; }, get windBox() { return windBox; }, eyeOff, ground, focal, overlay, draw, headOf, pitchOf};
+window.thermikthorsten = {S, TH, WG, wgBasis, viewF, vario, pressure, thermalStep, simThermal, kkAuto, kkPick, frames, restart, hist, steps, poseAt, fitMotion, pics, match, frame, fromSensor, turn, declination, get mesh() { return mesh; }, get peaks() { return peaks; }, get hot() { return hot; }, get winds() { return winds; }, get windBox() { return windBox; }, eyeOff, ground, focal, overlay, draw, headOf, pitchOf};
 }
 </script>
 </body>
